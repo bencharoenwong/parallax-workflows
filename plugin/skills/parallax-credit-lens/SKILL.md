@@ -20,7 +20,7 @@ description: "Credit risk assessment for publicly traded companies: leverage, co
 - JIT-load `_parallax/parallax-conventions.md` for §0.0 pre-flight, §1 RIC resolution, §3 parallel execution, §4 / §4.0 fallbacks, §11 verdict sensitivity, §14 host primitives.
 - `credit_lens_logic.py` is the pure arithmetic layer: every flag, the Altman Z-score and zone, the Quality-change flag and the overall traffic-light are computed there, never in prose. No MCP calls or file writes go in it. `assemble_report()` is a test-only reference renderer: it omits §9.1 and §9.2 and must not produce client-facing output.
 - The published cutoffs in Step 4 mirror the module's constants (`ABSOLUTE_THRESHOLDS`, the Altman zone function, `flag_quality_change`); `tests/test_credit_lens.py` pins the two in agreement. Edit the module first, then the table.
-- `get_financial_analysis` is async (2–5 min) and supplies BOTH the solvency (§3) and liquidity (§3a) narratives — one call, two sections; if it fails, both are marked unavailable while the quantitative Liquidity row (from `ratios`) stands.
+- `get_financial_analysis` is async (2–5 min) and supplies BOTH the solvency (§3) and liquidity (§3a) narratives — one call, two sections; it is this skill's core job (conventions §4): if it fails, both are marked unavailable; if it is still running after the §4 budget, both render the §4 pending text with its `job_id`. Either way the quantitative Liquidity row (from `ratios`) stands.
 - Quality factor is a credit-health proxy: a deteriorating Quality score is an early warning of credit stress.
 - Apply `_parallax/white-label/integration-pattern.md` §2 (load), §5 (Branding Header), §7 (About This Report).
 - Not a house-view consumer: no loader step, no audit row.
@@ -163,10 +163,10 @@ Every `MetricRow` you build needs `metric_key` set to the registry key it was fl
 State the Altman Z-score's nearest band boundary (2.99 Safe/Grey or 1.81 Grey/Distress) and the arithmetic flip condition, per `parallax-conventions.md` §11. Example: "Altman Z = 2.85 is within the Grey Zone, 0.14 below the 2.99 Safe threshold; a Z rise above 2.99 would move this leg to Safe." Applies only to the Altman Z band — the overall traffic-light header is a multi-metric majority vote, not a single published numeric cutoff, and is out of scope for this line.
 
 ### 3. **Solvency Assessment** (narrative)
-Output the Palepu solvency section from `get_financial_analysis`. If unavailable, note: `[Solvency assessment unavailable — tool error]`.
+Output the Palepu solvency section from `get_financial_analysis`. If it failed, note: `[Solvency assessment unavailable — tool error]`; if it is still running after the §4 budget, note `Analysis pending — ask me to check job <job_id> later today.`
 
 ### 3a. **Liquidity Assessment** (narrative)
-Output the Palepu liquidity section from the same `get_financial_analysis` response. This explains *why* the Liquidity row in the Metrics Dashboard reads as it does — working-capital cycle, cash conversion, near-term obligations — and is not a restatement of the current/quick ratio. Do not omit it because the ratio already appears above. If unavailable, note: `[Liquidity assessment unavailable — tool error]`.
+Output the Palepu liquidity section from the same `get_financial_analysis` response. This explains *why* the Liquidity row in the Metrics Dashboard reads as it does — working-capital cycle, cash conversion, near-term obligations — and is not a restatement of the current/quick ratio. Do not omit it because the ratio already appears above. If it failed, note: `[Liquidity assessment unavailable — tool error]`; if it is still running after the §4 budget, note `Analysis pending — ask me to check job <job_id> later today.`
 
 ### 4. **Key Flags** (bulleted list)
 List every RED and AMBER flag with one-line explanation:
@@ -199,7 +199,7 @@ Render the standard disclaimer verbatim from `parallax-conventions.md` §9.1.
 ## Failure modes
 
 - Symbol not found or not RIC-resolvable: stop with the conventions §1 message; suggest checking the exchange suffix.
-- `get_financial_analysis` fails or times out: continue; mark **both** §3 `[Solvency assessment unavailable — tool error]` and §3a `[Liquidity assessment unavailable — tool error]`; the Liquidity dashboard row (from `ratios`) is unaffected.
+- `get_financial_analysis` is this skill's core job (conventions §4). If it failed: continue; mark **both** §3 `[Solvency assessment unavailable — tool error]` and §3a `[Liquidity assessment unavailable — tool error]`. If it is still running after the §4 budget: mark both §3 and §3a `Analysis pending — ask me to check job <job_id> later today.` In either case the Liquidity dashboard row (from `ratios`) is unaffected.
 - `report_flags()` raises (missing, unregistered, reserved or duplicate `metric_key`): a construction error in the row list — fix the rows and re-render; never catch and continue.
 - Peer pair missing or inverted for a metric: absolute rule only where one exists, else UNAVAILABLE; say so in Key Flags.
 - `get_financials(income)` fails, omits `operating_income`, or returns a non-negative `interest_expense_net_non_operating`: Interest Coverage is UNAVAILABLE (`compute_interest_coverage` returns `None`); the other Batch A legs are unaffected.

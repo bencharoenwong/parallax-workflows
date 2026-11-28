@@ -47,9 +47,9 @@ Consumers implementing the paired-call protocol must handle these failure modes:
 
 | Scenario | Behavior |
 |----------|----------|
-| **Leg A succeeds, Leg B times out** | Diff output shows baseline only. Surface message: "View load timed out; baseline results shown. Diff unavailable." Include Leg A results but do not emit `PASS/WEAK/KILL` verdict. |
-| **Leg A times out, Leg B succeeds** | Diff output incomplete. Surface message: "Universe build timed out; view results shown. Diff incomplete." Include Leg B results but do not emit verdict. |
-| **Both Leg A and Leg B timeout simultaneously** | No diff output possible. **Fail loudly with explicit error:** "Both legs timed out (>30s each). Diff protocol requires both results; cannot proceed. Retry with simpler theme or larger time budget." Do not emit partial output; do not emit verdict. Exit with error status. |
+| **Leg A succeeds, Leg B fails or is still running after the §4 budget** | Diff output shows baseline only. Surface message: "View load did not finish; baseline results shown. Diff unavailable." Include Leg A results but do not emit `PASS/WEAK/KILL` verdict. |
+| **Leg A fails or is still running after the §4 budget, Leg B succeeds** | Diff output incomplete. Surface message: "Universe build did not finish; view results shown. Diff incomplete." Include Leg B results but do not emit verdict. |
+| **Both legs fail or are still running after the §4 budget** | No diff output possible. **Fail loudly with explicit error:** "Both legs failed or are still running after the conventions §4 check budget. Diff protocol requires both results; cannot proceed." Give the `job_id` of any running leg so it can be checked later; never start a replacement universe job. Do not emit partial output; do not emit verdict. Exit with error status. |
 | **Leg B fails (view validation error, not timeout)** | If Leg A succeeded, surface both: Leg A results (solid) and error message for Leg B. Do not emit diff; do not emit verdict. Flag as "View validation failed — comparison incomplete." |
 | **Both legs fail (query error, bad theme)** | Fail loudly with the error from whichever leg ran first. "Query error: [theme interpretation failed / no candidates found]. Could not construct baseline; diff not applicable." Exit with error status. |
 

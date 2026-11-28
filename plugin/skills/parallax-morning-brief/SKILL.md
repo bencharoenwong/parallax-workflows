@@ -134,7 +134,7 @@ If active view: use the view-aware disclaimer per loader.md §5 rule 5. Otherwis
 
 - `get_telemetry` or `macro_analyst` unavailable: Market Regime & Signals / Macro Snapshot render the §4 unavailable note; the portfolio sections still render.
 - V2 scoring gaps: mismatched or unscored holdings are excluded from the Factor Tilt aggregate and named in Ground-truth Integrity. Coverage below 50% moves down the Step 3 scoring ladder; About This Report names the tier used (Output Format).
-- News pending or timed out: pending note inside the holding's paragraph; the brief is not delayed.
+- News still running after the §4 budget, or failed: the matching §4 note (pending with its `job_id`, or unavailable) inside the holding's paragraph; the brief is not delayed.
 - House-view banner states `malformed` / `expired` / `critical`: the banner renders verbatim (conventions §0.3 item 4).
 - Host lacks a primitive: conventions §14.3, per primitive.
 

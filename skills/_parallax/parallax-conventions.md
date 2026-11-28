@@ -67,7 +67,7 @@ Parallax tool namespaces are runtime-assigned and may differ across Claude Code,
 4. Never synthesize a callable by attaching a remembered namespace to a logical tool name. A configured server alias, README example, previous transcript, or cached skill instruction does not prove that callable exists in the current session.
 5. If discovery returns more than one Parallax namespace (for example a separate connector and a plugin's bundled one), choose one for the whole session. First call the free `check_api_health` probe once on each namespace. Health is service-liveness evidence; a healthy response without account/authentication information does not establish sign-in or account equivalence. Use the sole explicitly authenticated eligible namespace only when the host proves that state; otherwise ask the user which to use, naming each, because they may bill different accounts. Missing/failed/timed-out probes also require that choice. Show connect steps when none is usable. Preserve a namespace choice already given for the same session and scope; do not ask again merely because another workflow starts. Tell the user once which namespace the session uses. Bind every later call to that namespace, and never call a billed tool on two namespaces. Some hosts merge or suppress same-address servers before discovery; this rule applies whenever discovery still returns more than one.
 
-**Retry classification.** A transient transport failure, cancellation, or empty success may be retried once for the affected call after discovery remains available. Do not re-fire an entire batch because one sibling failed. A tool-not-found or schema-validation response is a deterministic contract failure: do not repeat the same payload and do not try guessed aliases or argument variants. Re-read the discovered schema and make one corrected call only when the mapping is unambiguous; otherwise use a discovered fallback per §4 and mark the missing coverage explicitly.
+**Retry classification.** A transient transport failure, cancellation, or empty success may be retried once for the affected call after discovery remains available, except for the §4 async tools: never retry one of those. A transport failure or cancellation on a §4 async tool that returned no `job_id` renders the section `Analysis unavailable — <short reason>`. Do not re-fire an entire batch because one sibling failed. A tool-not-found or schema-validation response is a deterministic contract failure: do not repeat the same payload and do not try guessed aliases or argument variants. Re-read the discovered schema and make one corrected call only when the mapping is unambiguous; otherwise use a discovered fallback per §4 and mark the missing coverage explicitly.
 
 ---
 
@@ -243,13 +243,15 @@ Note: "fast-response" refers to latency, not credit cost. Read the full live cos
 ### Async tools
 The server names eight async tools. Each call waits up to 45 seconds. A job that finishes in that time returns inline. A longer job returns its `job_id` with `status: "running"` and a "still running" reply: call `check_job_status` with that `job_id` (0 credits; it waits up to 45 seconds per call; while the job is still running it returns after about 30 seconds), and never re-call the tool itself, because a second call can start and bill a new job.
 
-**Check budget.** Spend up to 9 `check_job_status` calls per job. With the first 45-second wait, this covers about 5 minutes in total, the same as the old server wait. Space the checks: do other work between them where the workflow has other work, rather than calling back to back. A `running` reply is not a timeout and not a failure. Identify each reply by its fields, never by its error text:
+**Check budget.** Spend up to 9 `check_job_status` calls per job. With the first 45-second wait, this covers about 5 minutes in total. When several jobs run at once, check them in one parallel batch. Space the checks: do other work between them where the workflow has other work. Each check waits on the server for up to 45 s, so calling back to back is fine when there is no other work. A `running` reply is not a timeout and not a failure. Identify each reply by its fields. Rows 3 and 5 can share the same fields (`success: false`, a `job_id`, no `status`); only there does the error text decide:
 
-1. Tool reply with `success: false`, a `job_id` and `status: "running"`: the job is still running. This is the one exception to any rule that a `success: false` reply ends the section. Call `check_job_status` with that `job_id`.
+1. Tool reply with `success: false`, a `job_id` and `status: "running"`: the job is still running. Rows 1 and 3 are the only exceptions to any rule that a `success: false` reply ends the section. Call `check_job_status` with that `job_id`.
 2. `check_job_status` reply with `success: true`, `status` of `pending`, `queued`, `running` or `processing`, and a `next_step`: not done. It counts as one check.
-3. `check_job_status` reply with `success: false`, a `job_id` and no `status`, whose error says the job status could not be read: it counts as one check. Call again.
+3. `check_job_status` reply with `success: false`, a `job_id` and no `status`, whose error says "The job status could not be read": it counts as one check. Call again. If the status is still unread when the budget runs out, treat the job as still running.
 4. `status: "completed"` with a `result`: done. Use the result.
-5. `status: "failed"`, a completed job with no result, or a job not found or expired: terminal. The section is unavailable.
+5. `status: "failed"`, a completed job with no result, an error saying the job "not found. It may have expired or never existed", an unexpected `status`, or any other `check_job_status` error (such as 401 or 403): terminal. The section is unavailable; add the `job_id` to the unavailable text when the reply has one.
+
+**Core and supporting jobs.** A core job produces what the skill exists to deliver, or an input other sections need: a universe build, a requested stock or ETF report, and the analysis a skill is named for (the Palepu analysis in credit-lens and earnings-quality). Every other job is supporting: news, technicals, and an assessment or analysis added to another result. A skill may name its own core job. An assessment that sums up the result is core whenever it starts. Keep checking every job while other sections are built. A section that needs a supporting job's result does not wait for it: when the section is built, it uses the result if the job has finished, and is otherwise built without it while the job renders pending, or unavailable if it failed. Once every other section is ready, spend the rest of the budget on core jobs, and at most 2 more checks (about 1 minute) on each supporting job; a supporting job never holds the reply longer than that. For a supporting job, "still running after the budget" means still running after those 2 checks, or after the budget, whichever comes first.
 
 A job still running after the budget renders as pending, per the rule below the table. The server keeps a job for 24 hours after its last update, so a later `check_job_status` call with the same `job_id` can still pick it up.
 
@@ -290,18 +292,18 @@ If `check_portfolio_redundancy` covers **<60% of holdings**, flag redundancy res
 For portfolios with fewer than 7 holdings, concentration flags (>15% single, >45% top-3) are structural and reflect portfolio size, not poor diversification. Note them but don't alarm.
 
 ### Empty-output handling
-If any tool returns successfully but with no output content (not an error, just empty), treat it as a transient failure and retry that call once. Do not replay sibling calls and do not treat empty-but-successful as valid data. When the empty response feeds a gate, the post-retry outcome is §4.0 `UNVERIFIED`, not an unmarked omission.
+If any tool returns successfully but with no output content (not an error, just empty), treat it as a transient failure and retry that call once. The §4 async tools are the exception: never retry one; an empty completed job is terminal (§4 row 5). Do not replay sibling calls and do not treat empty-but-successful as valid data. When the empty response feeds a gate, the post-retry outcome is §4.0 `UNVERIFIED`, not an unmarked omission.
 
 ---
 
 ## 5. News Async Handling
 
-`get_news_synthesis` takes 30-90s and should never block output assembly.
+`get_news_synthesis` takes 30-90s and should never block output assembly. It is a §4 async tool, so the §4 check budget applies.
 
 - Fire it after the §2 identity check passes, in parallel with the remaining data calls (§3).
 - Begin assembling output from instant-response tools immediately.
-- Insert news section when it resolves.
-- If still pending when output is ready, include `"news": "pending"` placeholder.
+- On a `status: "running"` reply, check the job per §4 while assembling; insert the news section when it completes.
+- News is a supporting job (§4): if it is still running after its §4 supporting checks, use the §4 pending text with its `job_id`. A failed news job uses `Analysis unavailable — <short reason>`.
 
 ---
 

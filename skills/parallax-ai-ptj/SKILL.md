@@ -23,7 +23,7 @@ description: "Applies Paul Tudor Jones's trend-following + macro-overlay framewo
 - Expected Parallax spend: **5.30 + 5M credits**, M = selected tactical markets (1–3): **10.30 / 20.30 credits** for one / three markets. Base: info 0.05 + technical narrative 5 + score history 0.1 + analyst targets 0.05 + snapshot 0.1. Coverage is free; explicit tactical components never trigger overview reassembly. Extra successful identity-resolution reads add 0.05 per symbol (`_parallax/token-costs.md`).
 - JIT-load `_parallax/parallax-conventions.md`, `_parallax/AI-profiles/profile-schema.md`, `_parallax/AI-profiles/output-template.md`, `_parallax/AI-profiles/profiles/ptj.md` — Step 0.
 - Single-ticker only — reject multiple tickers with a redirect to /parallax-ai-consensus. Channels T, M, V are evaluated separately but share inputs; `match` needs all 3 flagged, `partial_match` 2.
-- `get_technical_analysis` is async and may time out — Channel T falls back to the Momentum factor proxy. `macro_analyst` needs `list_macro_countries` first; cap 3 markets (home + up to 2 exposure markets).
+- `get_technical_analysis` is async; a `status: "running"` reply follows the conventions §4 check budget, and only a failed job or one still running after the budget makes Channel T fall back to the Momentum factor proxy. `macro_analyst` needs `list_macro_countries` first; cap 3 markets (home + up to 2 exposure markets).
 - NEVER use first-person impersonation ("PTJ would buy") — always "PTJ-style lens identifies" or "Profile flags". Disclaimer verbatim with "Paul Tudor Jones" for [Investor].
 - Cross-validation gate is NON-BYPASSABLE — a name mismatch between `get_company_info` and `get_peer_snapshot` halts rendering.
 - Apply `_parallax/white-label/integration-pattern.md` §2 (load), §5 (Branding Header), §7 (About This Report).
@@ -149,7 +149,7 @@ Render the standard disclaimer verbatim from `parallax-conventions.md` §9.1.
 ## Failure modes
 
 
-**If `get_technical_analysis` times out (async tool):**
+**If `get_technical_analysis` fails, or is still running after the §4 budget (async tool):**
 Evaluate Channel T using `get_peer_snapshot.Momentum` >= 6 AND `get_score_analysis.momentum_trend` = ↑. Note in output: "Channel T: Technical analysis unavailable — using factor proxy (Momentum score + trend direction)." A qualifying proxy is capped at PARTIAL per the profile spec. Missing or nonqualifying proxy evidence leaves T UNAVAILABLE; final fit is skipped when any required channel remains unavailable.
 
 **If `macro_analyst` fails for home market:**
