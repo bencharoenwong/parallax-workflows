@@ -52,7 +52,8 @@ silently treated as current.
 
 Per `_parallax/parallax-conventions.md` §4 fast-response / async fallback tables and the
 coverage-matrix.md "per-symbol research" failure contract: if one tool fails for one symbol,
-render that section "Data unavailable" / "Analysis pending" and continue with the rest — do not
-gate the whole position read on one failed call. If `get_stock_outlook` returns data for 0–1 of
+render that section per conventions §4 (a failed job renders
+"Analysis unavailable — <short reason>"; a job still running after its checks renders the §4
+pending text) and continue with the rest — do not gate the whole position read on one failed call. If `get_stock_outlook` returns data for 0–1 of
 its aspects across the two calls, flag the position's outlook read as "may be materially
 incomplete."
