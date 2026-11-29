@@ -79,7 +79,7 @@ Every host interaction below is a host primitive from `parallax-conventions.md` 
 
 | Tool | Parameters | Notes |
 |---|---|---|
-| `get_technical_analysis` | `symbol` | Trend direction, momentum, support/resistance — feeds the Technicals lens. Async, may time out (fallback in Output Format) |
+| `get_technical_analysis` | `symbol` | Trend direction, momentum, support/resistance — feeds the Technicals lens. Async; on a `status: "running"` reply follow the conventions §4 check budget (fallback in Output Format) |
 | `get_news_synthesis` | `symbol` | Async — never blocks output (§5) |
 
 If the Step 3 cross-check diverges, do not call Batch A2; render the Technicals lens and news section unavailable with the reason "identity cross-check diverged". A paid async job bills on success, so it never runs before the check.
@@ -152,7 +152,7 @@ If active view: use the view-aware disclaimer per loader.md §5. Otherwise: rend
 ## Failure modes
 
 - Ticker unresolved after conventions §1 (two suffix attempts): stop and ask for the RIC; fund/OEIC pattern → the §1 fallback message, no raw error.
-- `get_technical_analysis` timeout: Technicals lens renders from the Momentum factor proxy with the documented prefix; if verified Momentum history is also missing, retain the section with the explicit unavailable reason and no directional read.
+- `get_technical_analysis` failed, or still running after the §4 budget: Technicals lens renders from the Momentum factor proxy with the documented prefix; if verified Momentum history is also missing, retain the section with the explicit unavailable reason and no directional read.
 - 0–1 `get_stock_outlook` aspects: Dividends and Analyst View flagged materially incomplete (conventions §4).
 - News or macro pending: placeholder per conventions §5 / §6; output is not blocked.
 - House-view banner states `malformed` / `expired` / `critical`: the banner renders verbatim (conventions §0.3 item 4).

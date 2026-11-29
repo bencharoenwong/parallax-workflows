@@ -23,7 +23,7 @@ description: "React to a news event or scenario: assess portfolio exposure, macr
 - JIT-load `_parallax/parallax-conventions.md` for §0.0 pre-flight, §0.3 field-request integrity, §1 RIC resolution, §2 identity cross-check, §3 parallel execution, §4/§5 fallbacks, §12 framing, §14 host primitives.
 - JIT-load `_parallax/coverage-matrix.md`: factor scores are equity-only; every holding is classified via `etf_profile` before the per-equity fan-out.
 - JIT-load `_parallax/house-view/loader.md` if a view is present: portfolio-level consumer — §3 multipliers on replacement-candidate scoring, §4 (the user-supplied scenario is sovereign: a contradicting scenario surfaces a banner and the Action Analysis follows the scenario), §5, §6.
-- `get_assessment` with a scenario-focused prompt is the core analytical engine; `get_news_synthesis` may already surface the event — check before assuming the user's framing is complete; for a breaking event scores have not moved yet, for a historical one `get_score_analysis` shows what did.
+- `get_assessment` with a scenario-focused prompt is the core analytical engine and this skill's core job (conventions §4); `get_news_synthesis` may already surface the event — check before assuming the user's framing is complete; for a breaking event scores have not moved yet, for a historical one `get_score_analysis` shows what did.
 - FORWARD-LOOKING analysis — always caveat uncertainty.
 - Apply `_parallax/white-label/integration-pattern.md` §2 (load), §5 (Branding Header), §7 (About This Report).
 
@@ -137,7 +137,7 @@ If active view: use the view-aware disclaimer per loader.md §5 rule 5. Otherwis
 - ⚠ MISMATCH holding: fully excluded from Batch B and both assessment prompts; listed in Ground-truth Integrity.
 - >20 holdings: the fan-out cap with the skipped symbols named.
 - `get_assessment` pending or failed: Exposure Heat Map and Action Analysis render the §4 async note; Scenario Summary, Macro Regime Impact and Replacement Candidates still render.
-- News pending: placeholder per §5; never waited on.
+- News pending: a supporting job; the §4 pending text with its `job_id` per §5; never holds the output.
 - House-view banner states `malformed` / `expired` / `critical`: the banner renders verbatim (conventions §0.3 item 4).
 - Host lacks a primitive: conventions §14.3, per primitive.
 

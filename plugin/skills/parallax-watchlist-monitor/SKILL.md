@@ -56,7 +56,7 @@ Symbols in RIC form (plain tickers → conventions §1); fund/OEIC identifiers g
 
 **Batch A2 — price series.** Only with `price_check=true`, after Batch A returns: `call-tool` `export_price_series(symbol=<ric>, days=<D>, format="json")` for each verified equity that returned verified score history, where `D = min(365, 7 × weeks + 7)` as a typed integer (conventions §0.2). When the clamp binds and the series does not reach a symbol's ranking date, report that symbol's move as not checked with the reason "ranking date older than the 365-day price window"; this is not a failed call. ETF, unknown and no-score-history symbols get no price call; mark their price movement unavailable and state the reason (ETF, asset class unverified, or no verified score history). A verified equity whose price call fails after the §0.1 retry is also marked unavailable, with the reason "price series call failed".
 
-**Batch B — score-mover drill-down.** After Step 3 identifies score movers, `call-tool` in ONE batch for score movers only: `get_news_synthesis`, `get_technical_analysis`, `get_stock_outlook` with `aspect="recommendations"`. Price-only movers get no drill-down. News and technicals are async; never phase them serially; on timeout apply conventions §4 (no re-wait).
+**Batch B — score-mover drill-down.** After Step 3 identifies score movers, `call-tool` in ONE batch for score movers only: `get_news_synthesis`, `get_technical_analysis`, `get_stock_outlook` with `aspect="recommendations"`. Price-only movers get no drill-down. News and technicals are async; never phase them serially; on a `status: "running"` reply apply conventions §4; both are supporting jobs.
 
 ### Step 3 — Verify
 

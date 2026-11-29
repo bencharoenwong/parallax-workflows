@@ -21,7 +21,7 @@ description: "Full research analyst due diligence: all financial statements, Pal
 - JIT-load `_parallax/parallax-conventions.md` for §0.0 pre-flight, §1 RIC resolution, §2 identity cross-check, §3 parallel execution, §4 fallbacks, §14 host primitives.
 - JIT-load `_parallax/house-view/loader.md`; this is a single-stock consumer per §7: tilts are NOT applied to scores or to any prompt. Surface §7.1 (House View Note after Factor Score Trajectory) and §7.3 (tension banner) via `render_view_conflict()` per `_parallax/house-view/render_helpers.md`; §7.2 is N/A (this skill does not surface `get_peer_snapshot.suggestion`). Audit per §6 with `applied_reason` `"single-stock consumer (loader.md §7.1/§7.2/§7.3)"`.
 - Apply `_parallax/white-label/integration-pattern.md` §2 (load), §5 (Branding Header), §7 (About This Report).
-- `get_financial_analysis` (Palepu) is async ~2–5 min; `get_stock_report` is async ~1–2 min and PAID. Begin composing from the instant tools while they resolve (conventions §5).
+- `get_financial_analysis` (Palepu) is this skill's core job (conventions §4) and is async ~2–5 min; `get_stock_report` is async ~1–2 min and PAID. Begin composing from the instant tools while they resolve (conventions §5).
 - No `audience=client_safe` mode: if invoked with it, render one line — "This skill produces an internal analyst working document and has no client-safe mode; for a client-facing deliverable use /parallax-client-review or /parallax-white-label-stock-report." — then stop before billed calls. Ask whether to use an available client-facing workflow or explicitly continue with this internal working document. Prior approval for internal analysis can be reused when it covers this request.
 
 Comprehensive analyst-grade due diligence using all available Parallax tools.
@@ -132,7 +132,7 @@ If active view: use the view-aware disclaimer per loader.md §5 rule 5. Otherwis
 
 ## Failure modes
 
-- `get_financial_analysis` pending after the async window: the Palepu Framework section renders `Analysis pending — service temporarily unavailable` (conventions §4); the rest of the report stands.
+- `get_financial_analysis` still running after the conventions §4 check budget: the Palepu Framework section renders `Analysis pending — ask me to check job <job_id> later today.` A failed or terminal reply renders `Analysis unavailable — <short reason>` (conventions §4). The rest of the report stands.
 - `get_stock_report` declined, pending or failed: the Parallax Research Report section states which, with no link; never fabricate a link.
 - `get_technical_analysis` unavailable: Technical Stance renders from the Momentum factor proxy with the documented prefix.
 - House-view banner states `malformed` / `expired` / `critical`: the banner renders verbatim (conventions §0.3 item 4).

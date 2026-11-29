@@ -69,7 +69,7 @@ within normal variance for a single run. Median over 3+ runs filters most of it.
   `get_financial_analysis` can take several minutes independently of the skill's
   parallelization quality. Skills that wait on these will dominate the
   wall-clock regardless of per-holding batching. Look at the output for
-  `"news": "pending"` markers to identify async-bound runs.
+  `Analysis pending — ask me to check job` lines to identify async-bound runs.
   The rollout and concierge runners default `MCP_TOOL_TIMEOUT` to `300000`
   milliseconds and disable the separate idle timer. Explicit operator values
   take precedence. The overall rollout/journey timeout still limits the process
