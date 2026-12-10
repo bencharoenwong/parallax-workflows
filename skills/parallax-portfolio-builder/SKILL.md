@@ -71,7 +71,7 @@ An explicitly selected candidate list is not a supported input flag: if the user
 
 - **Empty-universe gate (first check):** `universe_status = "unavailable"` → skip Steps 4–5's selection, render Universe Built as unavailable with `Allocation withheld — universe unavailable` in Selected Holdings and no funded table, append the audit row noting the abort, and call none of `check_portfolio_redundancy` / `analyze_portfolio` / `quick_portfolio_scores`.
 - Cross-validation per conventions §2 / loader.md §5 rule 3: `returned_name` vs `expected_name` after normalization; ⚠ MISMATCH, missing-oracle and missing/unverified-score candidates are excluded from funded selection and score-ranked aggregates. Preserve them with the rejection reason in an Unverified Candidates diagnostic table; never repair identity by copying the input ticker. A hard thesis eligibility criterion without evidence remains UNVERIFIED, not eligible. If fewer trusted eligible names remain than requested, disclose the shortfall; never fabricate replacements or allocate to an unverified name.
-- Redundancy sanity check: >60% in one sector with `sector_concentration: {}` and "well-diversified" returned means the tool's detection failed — compute concentration client-side and flag the tool bug. Applies to Step 4's call and to the validation fallback alike.
+- Redundancy sanity check: >60% in one sector with `sector_concentration: {}` and `has_issues: false` returned means the tool's detection failed — compute concentration client-side and flag the tool bug. Applies to Step 4's call and to the validation fallback alike.
 
 ### Step 4 — Compute
 
