@@ -22,7 +22,5 @@
   "warnings": [
     "High concentration in Information Technology: 70.0%"
   ],
-  "recommendations": [
-    "Sector or industry concentration found; see warnings, sector_concentration and industry_overlap"
-  ]
+  "notes": []
 }
