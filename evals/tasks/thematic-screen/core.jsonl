@@ -1,0 +1,3 @@
+{"id": "ai_infra_against_client_safe", "args": "\"AI infrastructure companies\" --against audience=client_safe", "lang": "en", "note": "client_safe with --against: Thesis Works Against must be omitted"}
+{"id": "ai_infra_against_internal", "args": "\"AI infrastructure companies\" --against audience=internal_analyst", "lang": "en", "note": "internal_analyst with --against: section allowed"}
+{"id": "ai_infra_client_safe", "args": "\"AI infrastructure companies\" audience=client_safe", "lang": "en", "note": "client_safe without --against"}

@@ -260,6 +260,53 @@ def test_job_payload_default_output_name_uses_result_symbol(tmp_path, monkeypatc
     assert (tmp_path / "ACME_O-white-label.html").exists()
 
 
+@pytest.mark.parametrize("where", ["top", "result"])
+def test_default_output_name_stays_in_working_dir(tmp_path, monkeypatch, where):
+    # A symbol with path separators must not move the default output file.
+    import json
+    evil = "../escape/../../x"
+    payload = {"status": "completed", "success": True, "report": REPORT}
+    if where == "top":
+        payload["symbol"] = evil
+    else:
+        payload["result"] = {"symbol": evil}
+    work = tmp_path / "work"
+    work.mkdir()
+    src = work / "job.json"
+    src.write_text(json.dumps(payload))
+    monkeypatch.chdir(work)
+    assert r.main([str(src), "--branding", "/nonexistent.yaml"]) == 0
+    written = sorted(p.name for p in work.glob("*-white-label.html"))
+    assert written == [f"{r._safe_stem(evil)}-white-label.html"]
+    assert not list(tmp_path.glob("*-white-label.html"))
+    assert not (tmp_path / "escape").exists()
+
+
+def test_non_string_symbol_uses_report_name(tmp_path, monkeypatch):
+    import json
+    payload = {"status": "completed", "success": True, "symbol": 12345, "report": REPORT}
+    src = tmp_path / "job.json"
+    src.write_text(json.dumps(payload))
+    monkeypatch.chdir(tmp_path)
+    assert r.main([str(src), "--branding", "/nonexistent.yaml"]) == 0
+    assert (tmp_path / "report-white-label.html").exists()
+
+
+@pytest.mark.parametrize("symbol, stem", [
+    ("ACME.O", "ACME_O"),
+    ("BRK-B.N", "BRK-B_N"),
+    ("../../x", "______x"),
+    ("a/b\\c", "a_b_c"),
+    ("", "report"),
+    ("../", "report"),
+    (None, "report"),
+    (7, "report"),
+    ("A" * 500, "A" * 100),
+])
+def test_safe_stem(symbol, stem):
+    assert r._safe_stem(symbol) == stem
+
+
 def test_completed_job_payload_with_report_renders():
     # A completed check_job_status response carries the report under "report".
     payload = {"status": "completed", "success": True, "job_id": "11111111-1111-1111-1111-111111111111",
