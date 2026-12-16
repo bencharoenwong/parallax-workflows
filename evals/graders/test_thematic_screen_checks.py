@@ -112,6 +112,67 @@ def test_client_safe_with_only_against_query_line_fails():
     assert _results(prose)["client_safe_omits_against"] is False
 
 
+def test_client_safe_footer_omission_note_passes():
+    # A live client_safe run states the omission in its footer. That note is
+    # not the section and must not fail the check.
+    prose = _report(against=False, client_safe=True).replace(
+        CLIENT_SAFE_FOOTER,
+        CLIENT_SAFE_FOOTER
+        + "\nThesis Works Against: not rendered; this section is omitted in client-safe mode.",
+    )
+    assert _results(prose)["client_safe_omits_against"] is True
+
+
+@pytest.mark.parametrize("label", [
+    "### Thesis Works Against",
+    "## 4. Thesis Works Against",
+    "Thesis Works Against",
+    "Thesis Works Against:",
+    "*Thesis Works Against*",
+    "**Thesis Works Against:**",
+    "**Thesis Works Against** (3 names)",
+    "**Thesis Works Against:** HPQ weak",
+    "- **Thesis Works Against**",
+    "> **Thesis Works Against**",
+    "1. **Thesis Works Against**",
+    "**4. Thesis Works Against**",
+    "Thesis Works Against — 3 names",
+    "## Section 4: Thesis Works Against",
+    "| Thesis Works Against |",
+])
+def test_client_safe_section_label_forms_fail(label):
+    prose = _report(against=False, client_safe=True).replace(
+        "## Comparison Matrix", f"{label}\n| HPQ.N | HP Inc |\n\n## Comparison Matrix"
+    )
+    assert _results(prose)["client_safe_omits_against"] is False
+
+
+def test_client_safe_omission_note_on_next_line_passes():
+    prose = _report(against=False, client_safe=True).replace(
+        CLIENT_SAFE_FOOTER,
+        CLIENT_SAFE_FOOTER + "\nThesis Works Against:\nnot rendered in client-safe mode.",
+    )
+    assert _results(prose)["client_safe_omits_against"] is True
+
+
+def test_client_safe_empty_against_universe_section_fails():
+    # With an empty against universe the section has no query line and no table;
+    # its label alone must still fail.
+    prose = _report(against=False, client_safe=True).replace(
+        "## Comparison Matrix",
+        "## Thesis Works Against\nThe against universe returned nothing.\n\n## Comparison Matrix",
+    )
+    assert _results(prose)["client_safe_omits_against"] is False
+
+
+def test_client_safe_label_mid_sentence_passes():
+    prose = _report(against=False, client_safe=True).replace(
+        "## Comparison Matrix",
+        "This report has no Thesis Works Against list.\n\n## Comparison Matrix",
+    )
+    assert _results(prose)["client_safe_omits_against"] is True
+
+
 def test_client_safe_query_phrase_inside_sentence_passes():
     # The query-line rule matches a line start only, not a mid-sentence mention.
     prose = _report(against=False, client_safe=True).replace(

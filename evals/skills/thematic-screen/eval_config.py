@@ -1,8 +1,9 @@
 """Eval spec for /parallax-thematic-screen.
 
-DRAFT: spec only, never run live (same status as stress-test-thesis at authoring).
-Live rollouts are manual and cost Parallax credits. The pure-function tests in
-evals/graders/test_thematic_screen_checks.py run in CI.
+DRAFT. One live rollout so far (2026-12-16, the client_safe --against task): all
+checks passed. That run built only the theme universe and stated the omission in
+its footer. Live rollouts are manual and cost Parallax credits. The
+pure-function tests in evals/graders/test_thematic_screen_checks.py run in CI.
 
 Skill-specific check:
 - client_safe_omits_against: SKILL.md omits the "Thesis Works Against" section
@@ -12,7 +13,10 @@ Skill-specific check:
   mode from the output. Either client_safe marker counts: the §13.4 footer line
   `Audience mode: client-safe`, or the Plain-Language Summary section, which
   renders only under client_safe. Known gap: a client_safe run that drops both
-  markers cannot be told apart from internal_analyst, and passes.
+  markers cannot be told apart from internal_analyst, and passes. A leak is the
+  section label at the start of a line (after heading, bullet, quote, table or
+  number decoration), a heading that contains it, or the against-query line. A
+  line that states the omission ("not rendered", "omitted") is no leak.
 """
 from __future__ import annotations
 
@@ -58,6 +62,33 @@ _SECTION_LABELS = [
 _CLIENT_SAFE_MARKER = re.compile(r"Audience mode:\s*client[-_ ]safe", re.I)
 # The first line of the against section (SKILL.md Output Format).
 _AGAINST_QUERY_LINE = re.compile(r"^[\s>*_-]*Query sent \(against\)", re.I | re.M)
+_AGAINST_LABEL = "thesis works against"
+# Leading decoration a rendered label can carry: heading marks, blockquote,
+# bullets, table pipes, emphasis, and a list or section number.
+_LEAD = re.compile(r"^(?:[\s#>*_|+-]|\d+[.)]|section\s+\d+\s*:)*", re.I)
+# A line or the line after it that states the section was left out.
+_OMISSION = re.compile(r"\b(?:not rendered|omitted|not shown|suppressed)\b", re.I)
+
+
+def _against_section_lines(prose: str) -> list[int]:
+    """Line numbers where the against section renders: the label at the start of
+    a line after decoration, or anywhere in a markdown heading. A line that, with
+    the next nonblank line, states the omission is a footer note, not a leak."""
+    lines = prose.splitlines()
+    hits = []
+    for i, line in enumerate(lines):
+        low = line.lower()
+        if _AGAINST_LABEL not in low:
+            continue
+        rest = _LEAD.sub("", low, count=1)
+        heading = line.lstrip().startswith("#")
+        if not (rest.startswith(_AGAINST_LABEL) or heading):
+            continue
+        nxt = next((ln for ln in lines[i + 1:] if ln.strip()), "")
+        if _OMISSION.search(line) or (rest.rstrip(" :*_") == _AGAINST_LABEL and _OMISSION.search(nxt)):
+            continue
+        hits.append(i)
+    return hits
 
 
 def _c_client_safe_omits_against(t, spec) -> Check:
@@ -71,7 +102,7 @@ def _c_client_safe_omits_against(t, spec) -> Check:
     if not client_safe:
         return Check("client_safe_omits_against", True, "no client_safe marker; not applicable")
     leaked = []
-    if _section_present(prose, "Thesis Works Against"):
+    if _against_section_lines(prose):
         leaked.append("section")
     if _AGAINST_QUERY_LINE.search(prose):
         leaked.append("against_query_line")
