@@ -182,6 +182,20 @@ def esc(x):
     return _html.escape("" if x is None else str(x))
 
 
+def _safe_stem(symbol):
+    """Default output filename stem from a report symbol.
+
+    The symbol comes from the input JSON. Keep only letters, digits, '_' and '-',
+    so a symbol such as '../x' cannot place the file outside the working
+    directory. A non-string or empty symbol falls back to 'report'. The stem is
+    capped at 100 characters so the filename stays under filesystem limits.
+    """
+    if not isinstance(symbol, str):
+        return "report"
+    stem = "".join(c if (c.isascii() and c.isalnum()) or c in "_-" else "_" for c in symbol[:100])
+    return stem if stem.strip("_-") else "report"
+
+
 def num(x):
     if x is None:
         return None
@@ -948,7 +962,7 @@ def main(argv=None):
     job_result = response.get("result") if isinstance(response, dict) else None
     symbol = ((response.get("symbol") if isinstance(response, dict) else None)
               or (job_result.get("symbol") if isinstance(job_result, dict) else None) or "report")
-    out = args.out or f"{symbol.replace('.', '_')}-white-label.html"
+    out = args.out or f"{_safe_stem(symbol)}-white-label.html"
     html_doc = render_html(response, branding)
     Path(out).write_text(html_doc)
     print(f"HTML: {out} ({len(html_doc):,} bytes)")

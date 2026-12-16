@@ -127,7 +127,8 @@ evals/
 │   ├── watchlist-monitor/  # score-surveillance scan (no weights)
 │   ├── deep-dive/          # single-position research (structural-only)
 │   ├── portfolio-checkup/  # DRAFT — spec only, never run live
-│   └── stress-test-thesis/ # DRAFT — thesis decomposition; spec only, never run live
+│   ├── stress-test-thesis/ # DRAFT — thesis decomposition; spec only, never run live
+│   └── thematic-screen/    # DRAFT — client_safe section suppression; one live run
 ├── tasks/<skill>/core.jsonl  # eval task inputs per skill
 ├── fixtures/<skill>/       # golden + broken stream-json transcripts (offline tests)
 ├── rollout/run_rollout.sh  # one live stream-json rollout
@@ -154,6 +155,15 @@ evals/
   should-i-buy's `bottom_line_no_rec`. Core tasks are Pass-1-only; the §9.5
   two-pass client-conditioning acceptance test needs paired-run support the
   single-transcript engine doesn't have yet, so it stays a manual live test.
+- `thematic-screen` — **DRAFT spec, one live run** (2026-12-16, client_safe
+  `--against` task; all checks passed). Its
+  `client_safe_omits_against` check fails when a client_safe report also shows
+  the Thesis Works Against section or its against-query line. The grader reads
+  the mode from the output: the `Audience mode: client-safe` footer line or the
+  Plain-Language Summary section. A client_safe run that drops both markers
+  passes undetected. A footer note that states the omission is not a leak.
+  Offline tests in `graders/test_thematic_screen_checks.py`
+  run in CI.
 
 ### Key scripts
 
