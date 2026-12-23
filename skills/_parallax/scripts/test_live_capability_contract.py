@@ -86,6 +86,44 @@ def test_white_label_report_stops_when_sign_in_fails(skill_root: str) -> None:
 
 
 @pytest.mark.parametrize("skill_root", SKILL_ROOTS)
+@pytest.mark.parametrize(
+    "name, heading",
+    [
+        ("scenario-analysis", "Holdings to Review"),
+        ("scenario-analysis", "Names for Comparison"),
+        ("morning-brief", "Items to Review"),
+        ("country-deep-dive", "Top-Scoring Stocks"),
+        ("earnings-quality", "Further Checks"),
+        ("watchlist-monitor", "Further Checks"),
+    ],
+)
+def test_review_sections_use_neutral_headings(skill_root: str, name: str, heading: str) -> None:
+    text = _read(f"{skill_root}/parallax-{name}/SKILL.md")
+    assert f"- **{heading}**" in text
+    for old in (
+        "Action Analysis",
+        "Action Items",
+        "Recommended Actions",
+        "Replacement Candidates",
+        "Sector Rotation Thesis",
+        "Top Opportunities",
+    ):
+        assert old not in text
+
+
+@pytest.mark.parametrize("skill_root", SKILL_ROOTS)
+@pytest.mark.parametrize(
+    "name, heading",
+    [("scenario-analysis", "Holdings to Review"), ("morning-brief", "Items to Review")],
+)
+def test_review_lists_forbid_trades_and_sizes(skill_root: str, name: str, heading: str) -> None:
+    text = _read(f"{skill_root}/parallax-{name}/SKILL.md")
+    section = next(ln for ln in text.splitlines() if ln.startswith(f"- **{heading}**"))
+    assert "Give no trade, target weight or trade size" in section
+    assert "§12" in section
+
+
+@pytest.mark.parametrize("skill_root", SKILL_ROOTS)
 def test_ai_disclosure_does_not_claim_recommendations(skill_root: str) -> None:
     text = _read(f"{skill_root}/_parallax/parallax-conventions.md")
     banner = next(ln for ln in text.splitlines() if ln.startswith("> *AI-assisted output."))

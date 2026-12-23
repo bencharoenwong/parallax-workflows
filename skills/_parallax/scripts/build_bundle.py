@@ -411,7 +411,7 @@ def transform_macro_outlook(text: str) -> str:
     """Drop the routing line to an investor-profile skill the bundle excludes."""
     return _drop_line(
         text,
-        "- Regime-driven directional trade ideas for a specific ticker → "
+        "- Regime-theme exposure of a specific ticker → "
         "use /parallax-ai-soros",
         "macro-outlook ai-soros route")
 
@@ -420,7 +420,7 @@ def transform_thematic_screen(text: str) -> str:
     """Drop the routing line to an investor-profile skill the bundle excludes."""
     return _drop_line(
         text,
-        "- Regime-first or reflexivity-driven trade ideas "
+        "- Regime-first or reflexivity-driven screens "
         '(e.g., "trade ideas in current rates regime") → use /parallax-ai-soros',
         "thematic-screen ai-soros route")
 

@@ -14,7 +14,7 @@ description: "Thematic stock screen and idea analysis: build a stock universe fr
 - Peer comparison of known stock → use /parallax-peer-comparison
 - Country or region equity screen → use /parallax-country-deep-dive
 - Allocation-ready portfolio from a thesis → use /parallax-portfolio-builder
-- Regime-first or reflexivity-driven trade ideas (e.g., "trade ideas in current rates regime") → use /parallax-ai-soros
+- Regime-first or reflexivity-driven screens (e.g., "trade ideas in current rates regime") → use /parallax-ai-soros
 
 ## Gotchas
 
@@ -27,7 +27,7 @@ description: "Thematic stock screen and idea analysis: build a stock universe fr
 - Apply `_parallax/white-label/integration-pattern.md` §2 (load), §5 (Branding Header), §7 (About This Report).
 - Output consumption contract: downstream consumers parse Output Format by section header name, never by position.
 
-Discover investment opportunities by theme using Parallax's semantic universe builder.
+Screen stocks by theme using Parallax's semantic universe builder.
 
 ## Usage
 

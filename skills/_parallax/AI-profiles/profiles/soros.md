@@ -56,7 +56,7 @@ George Soros's 1987 *The Alchemy of Finance* is his own articulation of reflexiv
 
 Unlike other v1 profiles, Soros operates top-down in two distinct modes:
 
-**Basket / screening mode (no ticker):** Run `list_macro_countries` → `macro_analyst(tactical)` on 3-5 markets in parallel → `get_telemetry` for cross-market regime divergence signals → identify 1-3 regime themes where macro and telemetry agree on direction → `build_stock_universe` for each theme → rank top names per theme. Output: ranked trade-idea list with regime thesis.
+**Basket / screening mode (no ticker):** Run `list_macro_countries` → `macro_analyst(tactical)` on 3-5 markets in parallel → `get_telemetry` for cross-market regime divergence signals → identify 1-3 regime themes where macro and telemetry agree on direction → `build_stock_universe` for each theme → rank top names per theme. Output: ranked exposure candidates with regime thesis.
 
 **Single-ticker mode (one ticker):** Run the same macro workflow, then check the input ticker against two related exposure channels:
 - **Channel A — Industry exposure (two sub-paths, either sufficient to flag):**
@@ -77,7 +77,7 @@ Fetch the target `get_peer_snapshot` unconditionally in single-ticker mode, inde
 
 ## How to interpret the output
 
-**Basket mode:** A ranked list of trade ideas organized by regime theme. Each idea includes the macro thesis, the directional view, and why the named ticker is exposed. Closest to what macro traders actually produce.
+**Basket mode:** A ranked list of exposure candidates organized by regime theme. Each entry gives the macro thesis, the direction of the theme, and why the named ticker is exposed. It is a screening result, not a trade recommendation.
 
 **Single-ticker mode:** Dual-channel verdict. The user learns (1) what regime themes are currently prominent, (2) whether the ticker is industry-exposed (channel A), (3) whether the ticker fits a telemetry basket (channel B), (4) the combined verdict. A `match` means both documented exposure checks flagged; it does not prove causal exposure or independent corroboration. A `partial_match` means one channel flagged it. A `no_match` means both evaluated channels were not flagged; unavailable evidence instead gives `skipped`.
 

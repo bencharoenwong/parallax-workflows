@@ -26,7 +26,7 @@ description: "Thematic stock screen and idea analysis: build a stock universe fr
 - Apply `_parallax/white-label/integration-pattern.md` §2 (load), §5 (Branding Header), §7 (About This Report).
 - Output consumption contract: downstream consumers parse Output Format by section header name, never by position.
 
-Discover investment opportunities by theme using Parallax's semantic universe builder.
+Screen stocks by theme using Parallax's semantic universe builder.
 
 ## Usage
 

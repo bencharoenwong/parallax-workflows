@@ -36,7 +36,7 @@ GOLDEN = """# Watchlist Monitor
 ## Stable Names
 - AAPL.O — no material changes.
 
-## Recommended Actions
+## Further Checks
 - NVDA.O warrants a deeper look via /parallax-deep-dive.
 
 ## About This Report

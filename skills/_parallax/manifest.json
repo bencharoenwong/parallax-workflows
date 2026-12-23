@@ -270,7 +270,7 @@
     "parallax-portfolio-checkup": {
       "plugin": true,
       "web": true,
-      "web_description": "Individual investor portfolio checkup: health flags, factor scores, redundancy, macro context, and plain-language recommendations. Holdings as [{symbol, weight}].",
+      "web_description": "Individual investor portfolio checkup: health flags, factor scores, redundancy, macro context, and plain-language questions to consider. Holdings as [{symbol, weight}].",
       "starts": {
         "wealth-advisor": {
           "rank": 2,
@@ -301,7 +301,7 @@
     "parallax-scenario-analysis": {
       "plugin": true,
       "web": true,
-      "web_description": "Stress a portfolio against a news event or scenario (rates +100bps, USD shock, 2008 replay): exposure, sector impact, most-exposed holdings, rotation candidates. Needs portfolio + scenario.",
+      "web_description": "Stress a portfolio against a news event or scenario (rates +100bps, USD shock, 2008 replay): exposure, sector impact, most-exposed holdings, rotation comparisons. Needs portfolio + scenario.",
       "starts": {
         "fund-manager": {
           "rank": 2,

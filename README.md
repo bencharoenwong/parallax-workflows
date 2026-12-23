@@ -239,13 +239,13 @@ All portfolio workflows take holdings as JSON: `[{"symbol":"AAPL.O","weight":0.2
 
 | Command | What it does |
 |---|---|
-| `/parallax-portfolio-checkup [holdings]` | Health flags, scores, plain-language recommendations |
+| `/parallax-portfolio-checkup [holdings]` | Health flags, scores, plain-language questions to consider |
 | `/parallax-explain-portfolio [holdings] "down 4%"` | Attribution — regime vs factor vs stock-specific |
 | `/parallax-event-review "event" start end [holdings]` | How the book did over a past event window, with fund look-through |
 | `/parallax-client-review [holdings]` | Full analysis, talk tracks, meeting prep |
 | `/parallax-morning-brief [holdings]` | Market regime, macro, portfolio health, news |
 | `/parallax-rebalance [holdings]` | Health flags per holding, and the weights that would meet the limits you set |
-| `/parallax-scenario-analysis "event" portfolio=[holdings]` | Exposure assessment and rotation candidates |
+| `/parallax-scenario-analysis "event" portfolio=[holdings]` | Exposure assessment and holdings to review |
 
 ### Desk
 
@@ -295,8 +295,8 @@ Active view is consumed by: `parallax-portfolio-builder`, `parallax-rebalance`, 
 | Command | What it does |
 |---|---|
 | `/parallax-macro-outlook "United States"` | Regime, macro analysis, factor implications |
-| `/parallax-country-deep-dive Japan` | Macro environment and equity opportunities |
-| `/parallax-thematic-screen "AI infrastructure"` (or `"trade ideas around energy transition"`, optionally with `--no-macro`) | Discover stocks by theme; optional macro + regime-signal overlay for trade ideas |
+| `/parallax-country-deep-dive Japan` | Macro environment and top-scoring stocks |
+| `/parallax-thematic-screen "AI infrastructure"` (or `"trade ideas around energy transition"`, optionally with `--no-macro`) | Discover stocks by theme; optional macro + regime-signal overlay |
 | `/parallax-weekly-themes markets=US,JP,TW` | Leading and lagging theme per market this week, cross-market themes of the week, divergences |
 | `/parallax-portfolio-builder "defensive dividend Asian equities"` | Build allocation from thesis |
 | `/parallax-watchlist-monitor AAPL.O MSFT.O NVDA.O` | Flag score changes across a list |

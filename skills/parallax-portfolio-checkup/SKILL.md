@@ -1,6 +1,6 @@
 ---
 name: parallax-portfolio-checkup
-description: "Individual investor portfolio checkup: health flags, factor scores, redundancy, macro context, and plain-language recommendations via Parallax MCP tools. Holdings as [{symbol, weight}]. NOT for fund manager briefs (use /parallax-morning-brief), not for client reviews (use /parallax-client-review), not for drawdown attribution (use /parallax-explain-portfolio), not for checking a book against your limits (use /parallax-rebalance), not for single stocks (use /parallax-stock-review)."
+description: "Individual investor portfolio checkup: health flags, factor scores, redundancy, macro context, and plain-language questions to consider via Parallax MCP tools. Holdings as [{symbol, weight}]. NOT for fund manager briefs (use /parallax-morning-brief), not for client reviews (use /parallax-client-review), not for drawdown attribution (use /parallax-explain-portfolio), not for checking a book against your limits (use /parallax-rebalance), not for single stocks (use /parallax-stock-review)."
 ---
 
 <!-- white-label: integration-pattern.md -->
