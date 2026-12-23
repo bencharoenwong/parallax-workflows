@@ -9,7 +9,7 @@ description: "Explain Parallax scores, factors, and methodology in plain languag
 
 ## When not to use
 
-- Stock analysis with buy/sell framing → use /parallax-stock-review
+- Stock review with pros and cons → use /parallax-stock-review
 - Full position analysis → use /parallax-deep-dive
 - Portfolio diagnostics → use /parallax-portfolio-checkup
 

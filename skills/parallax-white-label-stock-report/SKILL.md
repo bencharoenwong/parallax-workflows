@@ -67,7 +67,7 @@ This is not legal advice. The client's compliance function and Thai counsel shou
 
 - Setting up or editing the client brand config → use /parallax-white-label-onboard
 - Monthly fund-manager letter to LPs → use /parallax-cio-letter-prep
-- Interactive single-stock analysis / buy decision → use /parallax-stock-review or /parallax-deep-dive
+- Interactive single-stock analysis → use /parallax-stock-review or /parallax-deep-dive
 - Full DIY research workflow (Palepu, financials) → use /parallax-due-diligence
 - Portfolio-level review → use /parallax-client-review
 
