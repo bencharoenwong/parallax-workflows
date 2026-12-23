@@ -3,7 +3,7 @@
 Pure functions over a parsed Transcript. Each check reads what it needs from an
 EvalSpec (required sections, section labels, orchestrator path/limit), so the
 same engine grades any skill. `grade_tier1(t, spec)` runs exactly the checks in
-`spec.check_ids`. With no spec it defaults to should-i-buy (backward compat).
+`spec.check_ids`. With no spec it defaults to stock-review (backward compat).
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from pathlib import Path
 from eval_spec import EvalSpec, load_spec
 from transcript import Transcript
 
-_DEFAULT_SKILL = "should-i-buy"
+_DEFAULT_SKILL = "stock-review"
 
 
 @dataclass(frozen=True)
@@ -187,7 +187,7 @@ CHECK_NAMES = list(CHECK_REGISTRY)
 
 
 def grade_tier1(t: Transcript, spec: EvalSpec | None = None) -> list[Check]:
-    """Run the checks in spec.check_ids. Defaults to should-i-buy when spec=None.
+    """Run the checks in spec.check_ids. Defaults to stock-review when spec=None.
 
     Resolves each id against the generic CHECK_REGISTRY overlaid with the spec's
     skill-specific `extra_checks`.

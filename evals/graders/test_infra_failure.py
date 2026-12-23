@@ -128,7 +128,7 @@ def test_empty_server_list_with_parallax_present_is_not_a_connector_failure():
 
 def test_connector_missing_is_detected_when_the_prompt_names_parallax():
     """The regression this pins: the rollout prompt IS the skill command
-    (`/parallax-should-i-buy AAPL`), echoed back as a user event, so the word
+    (`/parallax-stock-review AAPL`), echoed back as a user event, so the word
     `parallax` is in every captured stream — including one where the connector
     failed to load. Deciding connector presence by substring-scanning the
     transcript therefore never fires when it matters, and the empty report gets
@@ -136,7 +136,7 @@ def test_connector_missing_is_detected_when_the_prompt_names_parallax():
     raw = (
         '{"type":"system","subtype":"init","mcp_servers":[]}\n'
         '{"type":"user","message":{"role":"user","content":'
-        '"/parallax-should-i-buy AAPL"}}\n' + _RESULT
+        '"/parallax-stock-review AAPL"}}\n' + _RESULT
     )
     assert "parallax" in raw.lower()
     corpus_reason, record_reason = _both(raw)
@@ -182,7 +182,7 @@ def test_tracked_fixtures_are_gradeable():
     """Real captured streams carry no init event, so the connector check falls
     back to the raw signals. Those must not fire on a healthy transcript."""
     fixtures = sorted(
-        (Path(__file__).parent.parent / "fixtures" / "should-i-buy").glob("golden_*.stream.json")
+        (Path(__file__).parent.parent / "fixtures" / "stock-review").glob("golden_*.stream.json")
     )
     assert fixtures, "expected at least one golden fixture"
     for path in fixtures:

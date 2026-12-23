@@ -54,7 +54,7 @@ After an audit write, status should show one new dated file and a modified symli
 For `/parallax-<workflow>`, read `skills/parallax-<workflow>/SKILL.md` and follow it.
 Shared conventions live in `skills/_parallax/parallax-conventions.md`.
 
-- Use RIC symbols. `parallax-should-i-buy` can resolve plain tickers.
+- Use RIC symbols. `parallax-stock-review` can resolve plain tickers.
 - Batch independent MCP calls as the conventions specify.
 - Discover connected tools and use their exact names and schemas.
   Do not require a fixed server alias. Report missing capabilities as

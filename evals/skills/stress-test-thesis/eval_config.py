@@ -5,11 +5,11 @@ Wired into the structural harness so the skill's output contract is captured and
 CI's pure-function grader tests can reference it; live rollouts remain manual and
 cost Parallax credits.
 
-Output family differs from should-i-buy: this skill emits an argument-decomposition
+Output family differs from stock-review: this skill emits an argument-decomposition
 report (Assumption Map, Load-Bearing Vulnerabilities, per-assumption status table,
 World Verdict), not a per-stock scorecard. It shares the cross-skill conventions
 (§9.2 AI-disclosure, a "not investment advice" disclaimer, ≤250-line orchestrator)
-and makes NO buy/sell/hold recommendation — the analogue of should-i-buy's
+and makes NO buy/sell/hold recommendation — the analogue of stock-review's
 bottom_line_no_rec is verdict_no_rec here.
 
 The `core.jsonl` tasks are all Pass-1-only (no client_profile). The two-pass
@@ -98,7 +98,7 @@ _VERDICT_REC_PATTERNS = _REC_PATTERNS + _VERDICT_REC_EXTRA
 
 def _c_verdict_no_rec(t, spec) -> Check:
     """No buy/sell/hold directive in the verdict sections — this skill maps risk in
-    an argument, it does not recommend. Stricter than should-i-buy's
+    an argument, it does not recommend. Stricter than stock-review's
     bottom_line_no_rec: catches casual imperatives, not just formal rating tokens."""
     text = (
         _section_text(t.final_prose, "World Verdict", spec.section_labels)

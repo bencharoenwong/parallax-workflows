@@ -98,7 +98,7 @@ def test_branding_header_survives_per_skill_noun():
         "portfolio-builder": "**Acme Capital** portfolio construction",
         "explain-portfolio": "**Acme Capital** portfolio attribution",
         "event-review": "**Acme Capital** event review",
-        "should-i-buy": "**Acme Capital** stock review",
+        "stock-review": "**Acme Capital** stock review",
         "score-explainer": "**Acme Capital** score explainer",
     }
     for skill, hdr in cases.items():
@@ -177,7 +177,7 @@ FIRST_SECTION = {
     "rebalance": "## Current Portfolio Assessment",
     "watchlist-monitor": "## Watchlist Summary",
     "portfolio-builder": "## Investment Thesis",
-    "should-i-buy": "## The Company",
+    "stock-review": "## The Company",
     "score-explainer": "## The Question",
     "desk-call-list": "# Desk Call List",
     "deep-dive": "## Company Overview",
@@ -245,7 +245,7 @@ def test_title_form_anchors_each_skill():
         "rebalance": "# Portfolio Rebalance",
         "watchlist-monitor": "# Watchlist Scan — 7 names",
         "portfolio-builder": "# Portfolio Builder — US Tech",
-        "should-i-buy": "# Should I Buy — AAPL.O",
+        "stock-review": "# Should I Buy — AAPL.O",
         "score-explainer": "# Score Explainer — why is the value score low",
         "deep-dive": "# Position Deep Dive — AAPL.O",
         "due-diligence": "# Full Due Diligence — AAPL.O",
@@ -360,7 +360,7 @@ def test_gate_commands_pass_the_report_by_file(tmp_path):
             for banned in ("$(", "${", "<<", "|", "`"):
                 assert banned not in command, f"{rel}: {banned!r} in gate command"
             assert command.endswith('--input "<draft-path>"'), f"{rel}: no --input"
-            command = command.replace("--skill <skill-key>", "--skill should-i-buy")
+            command = command.replace("--skill <skill-key>", "--skill stock-review")
             key = re.search(r"--skill (\S+)", command).group(1)
             report = SCAFFOLD + FIRST_SECTION[key] + "\n" + literals + "\n"
             draft = tmp_path / ".parallax-render" / f"{key}-0123abcd.md"
@@ -388,15 +388,15 @@ def test_documented_stdin_fallback_runs_in_bash():
     m = re.search(r"feed the report on stdin instead: `([^`]+)`", text)
     assert m, "stdin fallback not documented"
     literals = "literal $HOME ${HOME} $(echo x) `echo y`"
-    report = SCAFFOLD + FIRST_SECTION["should-i-buy"] + "\n" + literals + "\n"
+    report = SCAFFOLD + FIRST_SECTION["stock-review"] + "\n" + literals + "\n"
     script = (
-        m.group(1).replace("<skill-dir>", str(conv.parent.parent / "parallax-should-i-buy"))
-        .replace("<skill-key>", "should-i-buy")
+        m.group(1).replace("<skill-dir>", str(conv.parent.parent / "parallax-stock-review"))
+        .replace("<skill-key>", "stock-review")
         + "\n" + report + "REPORT\n"
     )
     proc = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=30)
     assert proc.returncode == 0, proc.stderr
-    assert proc.stdout == gate(report, "should-i-buy")
+    assert proc.stdout == gate(report, "stock-review")
     assert literals in proc.stdout
 
 
@@ -438,7 +438,7 @@ def test_input_keeps_a_nonempty_draft_dir(tmp_path, capsys):
         "portfolio.csv",
         "draft.md",
         ".parallax-render/notes.md",
-        ".parallax-render/should-i-buy-0a1b2c3d.md",  # another skill's draft
+        ".parallax-render/stock-review-0a1b2c3d.md",  # another skill's draft
         ".parallax-render/peer-comparison-0A1B2C3D.md",
         "other/peer-comparison-0a1b2c3d.md",
     ],
@@ -516,9 +516,9 @@ def test_input_unlink_failure_still_renders(tmp_path, capsys, monkeypatch):
     assert "[render-gate] WARN: draft not deleted" in err
 
 
-def test_should_i_buy_active_banner_survives_scaffold():
+def test_stock_review_active_banner_survives_scaffold():
     draft = SCAFFOLD + REAL_BANNERS["active"] + "\n\n## The Company\nApple Inc.\n"
-    out = gate(draft, "should-i-buy")
+    out = gate(draft, "stock-review")
     assert out.lstrip().startswith("Active house view:"), out[:80]
     assert "## The Company" in out
 

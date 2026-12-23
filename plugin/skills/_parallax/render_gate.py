@@ -119,7 +119,7 @@ SKILL_ANCHORS: dict[str, list[str]] = {
         r"^\s{0,3}(?:#{1,4}\s*.*\b|\*\*\s*)(?:portfolio builder|portfolio construction|investment thesis)\b",
         _branding("portfolio construction"),
     ],
-    "should-i-buy": [
+    "stock-review": [
         r"^\s{0,3}(?:#{1,4}\s*.*\b|\*\*\s*)(?:the company|should i buy|stock (?:review|evaluation))\b",
         _branding("stock review"),
     ],

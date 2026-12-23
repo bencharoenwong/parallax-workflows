@@ -1,6 +1,6 @@
 ---
 name: parallax-score-explainer
-description: "Explain Parallax scores, factors, and methodology in plain language. Why does a stock score this way? What would change it? Uses methodology docs and score data. NOT for stock analysis (use /parallax-should-i-buy), not for deep dives (use /parallax-deep-dive), not for portfolio diagnostics (use /parallax-portfolio-checkup)."
+description: "Explain Parallax scores, factors, and methodology in plain language. Why does a stock score this way? What would change it? Uses methodology docs and score data. NOT for stock analysis (use /parallax-stock-review), not for deep dives (use /parallax-deep-dive), not for portfolio diagnostics (use /parallax-portfolio-checkup)."
 ---
 
 <!-- white-label: integration-pattern.md -->
@@ -9,7 +9,7 @@ description: "Explain Parallax scores, factors, and methodology in plain languag
 
 ## When not to use
 
-- Stock analysis with buy/sell framing → use /parallax-should-i-buy
+- Stock analysis with buy/sell framing → use /parallax-stock-review
 - Full position analysis → use /parallax-deep-dive
 - Portfolio diagnostics → use /parallax-portfolio-checkup
 

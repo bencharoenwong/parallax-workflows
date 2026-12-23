@@ -95,7 +95,7 @@ def test_case_insensitive_expect_and_forbid():
 
 def test_case_insensitive_expect_any():
     passed, _ = check_journey(
-        "RUNNING /PARALLAX-SHOULD-I-BUY NOW.",
+        "RUNNING /PARALLAX-STOCK-REVIEW NOW.",
         {"expect_any": ["running /"]},
     )
     assert passed is True
@@ -415,8 +415,8 @@ def test_pending_server_passes_only_with_a_successful_parallax_call():
 # --- round 3: required skill per journey --------------------------------------
 
 def test_validate_skill_field():
-    assert validate_journey({**VALID, "skill": "parallax:parallax-should-i-buy"}) == []
-    for bad in ("parallax-should-i-buy", "parallax:", 3, ["parallax:x"]):
+    assert validate_journey({**VALID, "skill": "parallax:parallax-stock-review"}) == []
+    for bad in ("parallax-stock-review", "parallax:", 3, ["parallax:x"]):
         assert any("'skill'" in p for p in validate_journey({**VALID, "skill": bad})), bad
 
 
@@ -434,14 +434,14 @@ def test_unprefixed_parallax_skill_fails_even_with_required_skill():
     lines = _stream().splitlines()
     extra = [
         json.dumps({"type": "assistant", "message": {"content": [
-            {"type": "tool_use", "id": "sk2", "name": "Skill", "input": {"skill": "parallax-should-i-buy"}}]}}),
+            {"type": "tool_use", "id": "sk2", "name": "Skill", "input": {"skill": "parallax-stock-review"}}]}}),
         json.dumps({"type": "user", "message": {"content": [
             {"type": "tool_result", "tool_use_id": "sk2", "content": "ok"}]}}),
     ]
     stream = "\n".join(lines[:-1] + extra + lines[-1:]) + "\n"
     ok, reasons, _, _ = check_run(stream, J, 0, False)
     assert ok is False
-    assert any("unprefixed Parallax skill" in r and "parallax-should-i-buy" in r for r in reasons)
+    assert any("unprefixed Parallax skill" in r and "parallax-stock-review" in r for r in reasons)
 
 
 def test_no_plugin_namespace_skill_fails():
@@ -452,7 +452,7 @@ def test_no_plugin_namespace_skill_fails():
 
 # Journeys that bypass the concierge and the skill each one must run.
 DIRECT_SKILL_JOURNEYS = {
-    "J7_direct_task_bypass": "parallax:parallax-should-i-buy",
+    "J7_direct_task_bypass": "parallax:parallax-stock-review",
     "J9_client_review_policy": "parallax:parallax-client-review",
 }
 
@@ -469,9 +469,9 @@ def test_the_policy_journey_requires_adaptation():
 
 # --- denial classes: documented-helper vs improvised commands ----------------
 
-_GATE = ('python3 "/p/skills/parallax-should-i-buy/../_parallax/render_gate.py" '
-         '--skill should-i-buy --input "/s/.parallax-render/should-i-buy-0a1b2c3d.md"')
-_APPEND = ('python3 "/p/skills/parallax-should-i-buy/../_parallax/house-view/audit_append.py" '
+_GATE = ('python3 "/p/skills/parallax-stock-review/../_parallax/render_gate.py" '
+         '--skill stock-review --input "/s/.parallax-render/stock-review-0a1b2c3d.md"')
+_APPEND = ('python3 "/p/skills/parallax-stock-review/../_parallax/house-view/audit_append.py" '
            '--input "/s/.parallax-render/audit-0a1b2c3d.json"')
 
 
@@ -586,10 +586,10 @@ def test_non_dict_tool_input_in_a_denial_fails_closed_without_crashing():
     assert passed is False and any("permission denials" in r for r in reasons)
 
 
-GATED = {**J, "skill": "parallax:parallax-should-i-buy"}
+GATED = {**J, "skill": "parallax:parallax-stock-review"}
 
 
-def _with_skill(stream, skill="parallax:parallax-should-i-buy"):
+def _with_skill(stream, skill="parallax:parallax-stock-review"):
     lines = stream.rstrip("\n").split("\n")
     lines[1:1] = [
         json.dumps({"type": "assistant", "message": {"content": [
@@ -613,7 +613,7 @@ def test_file_tool_writing_the_audit_log_fails(tool):
     assert passed is False and any("file tool wrote audit.jsonl" in r for r in reasons)
 
 
-_DRAFT = "/s/.parallax-render/should-i-buy-0a1b2c3d.md"
+_DRAFT = "/s/.parallax-render/stock-review-0a1b2c3d.md"
 _SCRATCH = "/s"
 
 
@@ -658,7 +658,7 @@ def _tl(helper, inputs=(), exit=0, skill=None, output=None, script=None):
             "output": None if output is None else {"sha256": _sha(output), "size": 0}}
 
 
-def _ok_gate(content, key="should-i-buy", name="should-i-buy-0a1b2c3d.md", exit=0):
+def _ok_gate(content, key="stock-review", name="stock-review-0a1b2c3d.md", exit=0):
     """A trace line for a gate run on a file draft holding ``content``."""
     return _tl("render_gate.py", [("input", content, name, "file")], exit=exit, skill=key,
                output=_render(content, key))
@@ -696,12 +696,12 @@ def test_report_draft_not_properly_gated_fails(trace):
 def test_gate_failing_once_then_succeeding_passes():
     """A refused read (exit 2) records no input; the retry reads the draft."""
     stream = _with_cwd(_with_write(_bash_stream([("b1", _GATE, True), ("b2", _GATE, False)], set())))
-    trace = [_tl("render_gate.py", [], exit=2, skill="should-i-buy"), _ok_gate("# report")]
+    trace = [_tl("render_gate.py", [], exit=2, skill="stock-review"), _ok_gate("# report")]
     assert check_run(stream, J, 0, False, trace=trace)[0] is True
 
 
 def test_gated_skill_that_stops_before_drafting_needs_no_gate():
-    """J6: should-i-buy cannot resolve the ticker and asks for a RIC (no draft)."""
+    """J6: stock-review cannot resolve the ticker and asks for a RIC (no draft)."""
     stream = _with_skill(_bash_stream([], set()))
     assert check_run(stream, GATED, 0, False, trace=[], python_starts=[], snapshot=_snap())[0] is True
 
@@ -731,7 +731,7 @@ def test_rewrite_after_the_gate_must_be_gated_again():
 
 def test_path_spellings_of_the_same_draft_match():
     stream = _with_cwd(_with_write(_bash_stream([("b1", _GATE, False)], set()),
-                                   path="/private/var/folders/x/.parallax-render/should-i-buy-0a1b2c3d.md"),
+                                   path="/private/var/folders/x/.parallax-render/stock-review-0a1b2c3d.md"),
                        cwd="/var/folders/x")
     passed, reasons, _, _ = check_run(stream, J, 0, False, trace=[_ok_gate("# report")])
     assert passed is True, reasons

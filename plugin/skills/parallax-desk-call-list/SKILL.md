@@ -12,7 +12,7 @@ description: "Desk-level morning call list for relationship managers covering mu
 - Single portfolio morning analysis -> use /parallax-morning-brief
 - One client meeting prep -> use /parallax-client-review
 - Unweighted ticker surveillance -> use /parallax-watchlist-monitor
-- Full stock drill-down, technicals, or analyst consensus -> use /parallax-should-i-buy or /parallax-watchlist-monitor
+- Full stock drill-down, technicals, or analyst consensus -> use /parallax-stock-review or /parallax-watchlist-monitor
 - Book creation/editing -> operator maintains `~/.parallax/desk-book/book.yaml`
 
 ## Gotchas
@@ -109,7 +109,7 @@ The entire final message is that command's stdout. The stderr `[render-gate] WAR
 10. Also Affected (summary only): ranks after `detail_cap`; group by driving symbol when triggered clients exceed 25.
 11. Symbol Movers Reference: symbol, name, move %, four-week score change, news headline, number of clients holding, desk-wide weighted exposure, and house-view tag.
 12. Verdict Sensitivity per `_parallax/parallax-conventions.md §11`; omit when the seam's `resolved_audience` is `client_safe`.
-13. Next steps: point to `/parallax-client-review`, `/parallax-should-i-buy`, or `/parallax-watchlist-monitor` as appropriate. Do not auto-invoke them.
+13. Next steps: point to `/parallax-client-review`, `/parallax-stock-review`, or `/parallax-watchlist-monitor` as appropriate. Do not auto-invoke them.
 14. About This Report: first the seam's `about_lines` verbatim — they already carry the `_parallax/white-label/integration-pattern.md §7` branding line, the unconditional currency line, any skipped local-logo basename, and the audience mode/notice lines; do not re-add any of them — then desk-book provenance, redaction state, and a cost note that `export_price_series` and `etf_daily_price` each cost 0.05 credits per successfully read symbol, telemetry costs 0.05, and each ETF mover adds 0.15 credits of identity/snapshot enrichment. Failed HTTP 4xx/5xx classification probes are free; include any extra successful probe reads in the reported cost.
 15. AI-interaction disclosure per `_parallax/parallax-conventions.md §9.2`.
 16. Disclaimer: view-aware per `_parallax/house-view/loader.md §5` if active; otherwise render the standard disclaimer from `_parallax/parallax-conventions.md §9.1`.

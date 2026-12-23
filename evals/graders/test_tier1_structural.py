@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from transcript import load_transcript  # noqa: E402
 from tier1_structural import grade_tier1, CHECK_NAMES, _section_present  # noqa: E402
 
-FIX = Path(__file__).parent.parent / "fixtures" / "should-i-buy"
+FIX = Path(__file__).parent.parent / "fixtures" / "stock-review"
 
 
 def _result_map(checks):
@@ -109,7 +109,7 @@ def test_scores_trend_accepts_arrow_notation():
     assert _result_map(grade_tier1(t))["scores_trend_direction"] is True
 
 
-# --- real-output format calibration (locked against live should-i-buy, 2026-05-29) ---
+# --- real-output format calibration (locked against live stock-review, 2026-05-29) ---
 
 def test_section_present_matches_italic_provenance_label():
     # Live skill renders About This Report as "*About This Report: ...*", not a "## About This Report" heading.

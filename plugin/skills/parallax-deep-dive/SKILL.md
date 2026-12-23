@@ -1,6 +1,6 @@
 ---
 name: parallax-deep-dive
-description: "Deep dive on a single position: company profile, peer comparison, financials, score trends, macro context, technicals, dividends, news, and AI assessment via Parallax MCP tools. Symbol in RIC format. NOT for quick stock checks (use /parallax-should-i-buy), not for portfolio-level analysis (use /parallax-morning-brief), not for statement-level forensic audit or Palepu framework analysis (use /parallax-due-diligence), not for peer-set comparison only (use /parallax-peer-comparison), not for a client-branded rendering of the full research report (use /parallax-white-label-stock-report)."
+description: "Deep dive on a single position: company profile, peer comparison, financials, score trends, macro context, technicals, dividends, news, and AI assessment via Parallax MCP tools. Symbol in RIC format. NOT for quick stock checks (use /parallax-stock-review), not for portfolio-level analysis (use /parallax-morning-brief), not for statement-level forensic audit or Palepu framework analysis (use /parallax-due-diligence), not for peer-set comparison only (use /parallax-peer-comparison), not for a client-branded rendering of the full research report (use /parallax-white-label-stock-report)."
 ---
 
 <!-- white-label: integration-pattern.md -->
@@ -9,7 +9,7 @@ description: "Deep dive on a single position: company profile, peer comparison, 
 
 ## When not to use
 
-- Quick stock check → use /parallax-should-i-buy
+- Quick stock check → use /parallax-stock-review
 - Portfolio analysis → use /parallax-morning-brief
 - Full due diligence with Palepu → use /parallax-due-diligence
 - Peer comparison only → use /parallax-peer-comparison

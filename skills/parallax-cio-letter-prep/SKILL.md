@@ -9,7 +9,7 @@ description: "Monthly CIO letter prep pack for fund managers: period attribution
 
 ## When not to use
 
-- Single stock analysis → use /parallax-should-i-buy or /parallax-deep-dive
+- Single stock analysis → use /parallax-stock-review or /parallax-deep-dive
 - Daily fund manager brief → use /parallax-morning-brief
 - RIA / wealth-advisor client review → use /parallax-client-review
 - Reactive drawdown attribution after a single event → use /parallax-explain-portfolio

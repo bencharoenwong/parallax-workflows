@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# evals/rollout/run_rollout.sh — one live fresh-session should-i-buy rollout,
+# evals/rollout/run_rollout.sh — one live fresh-session stock-review rollout,
 # captured as stream-json (trajectory + final prose).
 #
 # Usage:
@@ -7,7 +7,7 @@
 # Example:
 #   ./evals/rollout/run_rollout.sh AAPL en baseline claude-opus-4-8
 #
-# Output (gitignored): evals/results/should-i-buy_<label>_<id>_<UTC>.stream.json
+# Output (gitignored): evals/results/stock-review_<label>_<id>_<UTC>.stream.json
 # Cost: task-dependent Parallax credits; see skills/_parallax/token-costs.md.
 
 set -euo pipefail
@@ -27,16 +27,16 @@ REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 RESULTS="$REPO_ROOT/evals/results"
 mkdir -p "$RESULTS"
 
-# Skill is parameterized via env so existing should-i-buy callers are unchanged.
-#   ROLLOUT_CMD              — slash command to invoke (default /parallax-should-i-buy)
-#   ROLLOUT_PREFIX           — output filename prefix   (default should-i-buy)
+# Skill is parameterized via env so existing stock-review callers are unchanged.
+#   ROLLOUT_CMD              — slash command to invoke (default /parallax-stock-review)
+#   ROLLOUT_PREFIX           — output filename prefix   (default stock-review)
 #   ROLLOUT_TIMEOUT_SECONDS  — kill the rollout process group after N seconds
 #                              (default 900); on timeout the partial output is
 #                              removed and the script exits 124.
-CMD="${ROLLOUT_CMD:-/parallax-should-i-buy}"
-PREFIX="${ROLLOUT_PREFIX:-should-i-buy}"
+CMD="${ROLLOUT_CMD:-/parallax-stock-review}"
+PREFIX="${ROLLOUT_PREFIX:-stock-review}"
 
-# Bound the id: short-ticker skills (should-i-buy "AAPL") slug fine, but free-text
+# Bound the id: short-ticker skills (stock-review "AAPL") slug fine, but free-text
 # skills (a thesis paragraph) would overflow the 255-byte filename limit. SAFE_ID is
 # cosmetic (task identity is parsed from LABEL), but cap the slug and append a stable
 # hash of the full args so ids stay unique + readable even when two long theses share
@@ -64,7 +64,7 @@ if model:
     cmd.extend(["--model", model])
 
 # Live-connector flags (CI / live-eval use). All optional — unset leaves behavior
-# unchanged, so existing should-i-buy callers are unaffected. See evals/rollout/README.md.
+# unchanged, so existing stock-review callers are unaffected. See evals/rollout/README.md.
 #   MCP_CONFIG    — path(s) to a .mcp.json defining the Parallax server (--mcp-config)
 #   STRICT_MCP    — non-empty => --strict-mcp-config (ONLY the supplied servers load: reproducible)
 #   ALLOWED_TOOLS — tool allowlist so a non-interactive run never stalls on a permission

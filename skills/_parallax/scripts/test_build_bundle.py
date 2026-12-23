@@ -66,7 +66,7 @@ def test_concierge_removes_excluded_routes():
                  "house-view-diff", "Investor profile"):
         assert gone not in out
     # surviving branches intact
-    for kept in ("parallax-should-i-buy", "parallax-portfolio-checkup",
+    for kept in ("parallax-stock-review", "parallax-portfolio-checkup",
                  "parallax-macro-outlook", "At most four buckets"):
         assert kept in out
 
@@ -811,10 +811,10 @@ def test_missing_anchor_modules_reports_a_module_a_one_liner_imports(tmp_path):
 
 def test_web_packages_with_the_house_view_loader_ship_view_status(tmp_path, monkeypatch):
     monkeypatch.setattr(bb, "WEB_OUT_DIR", tmp_path)
-    bb.build_web(["parallax-should-i-buy"])
-    with zipfile.ZipFile(tmp_path / "parallax-should-i-buy.skill") as zf:
+    bb.build_web(["parallax-stock-review"])
+    with zipfile.ZipFile(tmp_path / "parallax-stock-review.skill") as zf:
         names = set(zf.namelist())
-    base = "parallax-should-i-buy/_vendored/_parallax/house-view/"
+    base = "parallax-stock-review/_vendored/_parallax/house-view/"
     assert base + "loader.md" in names
     assert base + "view_status.py" in names
 
@@ -822,32 +822,32 @@ def test_web_packages_with_the_house_view_loader_ship_view_status(tmp_path, monk
 def test_web_token_costs_prices_only_web_skills(tmp_path, monkeypatch):
     import re
     monkeypatch.setattr(bb, "WEB_OUT_DIR", tmp_path)
-    bb.build_web(["parallax-should-i-buy"])
-    with zipfile.ZipFile(tmp_path / "parallax-should-i-buy.skill") as zf:
-        text = zf.read("parallax-should-i-buy/_vendored/_parallax/token-costs.md").decode()
+    bb.build_web(["parallax-stock-review"])
+    with zipfile.ZipFile(tmp_path / "parallax-stock-review.skill") as zf:
+        text = zf.read("parallax-stock-review/_vendored/_parallax/token-costs.md").decode()
     named = set(re.findall(r"(?<![\w-])/?((?:parallax|translate)-[a-z0-9-]*[a-z0-9])", text))
     assert named & set(bb.skill_manifest.skills()) <= set(bb.WEB_SKILLS)
-    assert "/parallax-should-i-buy" in text
+    assert "/parallax-stock-review" in text
 
 
 def test_token_costs_filter_drops_rows_callouts_and_empty_sections():
     text = (
         "# T\n\n### Kept\n\n| Workflow | Tokens |\n|---|---|\n"
-        "| `/parallax-should-i-buy` | 29 |\n| `/parallax-deep-dive` | 45 |\n\n"
+        "| `/parallax-stock-review` | 29 |\n| `/parallax-deep-dive` | 45 |\n\n"
         "> **Note:** `/parallax-deep-dive` is dearer.\n\n"
         "### Gone\n\n| Workflow | Tokens |\n|---|---|\n| `parallax-ai-buffett` | 4 |\n\n"
         "### After\n\nplain\n")
-    out = bb.filter_token_costs(text, {"parallax-should-i-buy"})
-    assert "/parallax-should-i-buy" in out
+    out = bb.filter_token_costs(text, {"parallax-stock-review"})
+    assert "/parallax-stock-review" in out
     assert "deep-dive" not in out and "ai-buffett" not in out
     assert "### Gone" not in out and "### After" in out
 
 
 def test_token_costs_filter_fails_on_a_mention_it_cannot_remove():
-    text = ("### S\n\n| Workflow | Tokens |\n|---|---|\n| `/parallax-should-i-buy` | 29 |\n\n"
+    text = ("### S\n\n| Workflow | Tokens |\n|---|---|\n| `/parallax-stock-review` | 29 |\n\n"
             "Prose names /parallax-deep-dive here.\n")
     with pytest.raises(bb.BuildError):
-        bb.filter_token_costs(text, {"parallax-should-i-buy"})
+        bb.filter_token_costs(text, {"parallax-stock-review"})
 
 
 def test_web_packages_do_not_advertise_held_languages(web_build):
@@ -859,21 +859,21 @@ def test_web_packages_do_not_advertise_held_languages(web_build):
                 if n.endswith((".md", ".json")) and not n.endswith("manifest.json"):
                     text = zf.read(n).decode("utf-8")
                     assert not [h for h in held if h in text], (pkg.name, n)
-    with zipfile.ZipFile(zips / "parallax-should-i-buy.skill") as zf:
-        conv = zf.read("parallax-should-i-buy/_vendored/_parallax/parallax-conventions.md").decode()
+    with zipfile.ZipFile(zips / "parallax-stock-review.skill") as zf:
+        conv = zf.read("parallax-stock-review/_vendored/_parallax/parallax-conventions.md").decode()
     assert "translate-chinese-finance" in conv and "translate-thai-finance" in conv
 
 
 def test_annotate_unavailable_commands():
-    avail = {"parallax-should-i-buy"}
+    avail = {"parallax-stock-review"}
     note = bb.PLUGIN_NOTE
     text = ("- Calls → use /parallax-desk-call-list\n"
             "Run `/parallax-pair-finder AAPL.O long` first.\n"
-            "Then /parallax-should-i-buy.\n")
+            "Then /parallax-stock-review.\n")
     out = bb.annotate_unavailable_commands(text, avail)
     assert f"/parallax-desk-call-list{note}" in out
     assert f"`/parallax-pair-finder AAPL.O long`{note}" in out
-    assert "/parallax-should-i-buy." in out
+    assert "/parallax-stock-review." in out
     assert bb.annotate_unavailable_commands(out, avail) == out
 
 
@@ -970,10 +970,10 @@ def test_built_skills_route_only_to_commands_that_exist(web_build):
 
 
 def test_unresolved_command_scan_catches_a_private_route(tmp_path):
-    skill = tmp_path / "parallax-should-i-buy" / "SKILL.md"
+    skill = tmp_path / "parallax-stock-review" / "SKILL.md"
     skill.parent.mkdir()
     src = (Path(__file__).resolve().parents[3] / "plugin" / "skills"
-           / "parallax-should-i-buy" / "SKILL.md")
+           / "parallax-stock-review" / "SKILL.md")
     if not src.exists():
         pytest.skip("plugin bundle not built in this checkout")
     skill.write_text(src.read_text(encoding="utf-8"), encoding="utf-8")

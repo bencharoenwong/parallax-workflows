@@ -79,7 +79,7 @@ Route based on their answer (this table is internal routing — don't show it to
 
 | If they say… | Run |
 |---|---|
-| Quick / should I buy | `/parallax-should-i-buy` |
+| Quick read / buy-or-not question | `/parallax-stock-review` |
 | Deep dive / full analysis | `/parallax-deep-dive` |
 | Due diligence / research report | `/parallax-due-diligence` |
 | Earnings / accruals / red flags | `/parallax-earnings-quality` |
@@ -162,7 +162,7 @@ When the user picks "New here?" (or says they are new, unless the message alread
 1. **Check**. Say "Checking your Parallax connection (free). Your host may ask permission to run this check." then call `check_api_health`. On success say nothing more about it. Not connected, sign-in expired, or server unavailable: show the connect steps below for this host and stop; ask them to say "Hi Parallax" again once connected. Add "Building on Parallax? No connection needed." and the integration pointer below. If the connector is present but this check is not exposed, continue with "Connection not verified." If two Parallax connectors are on, follow conventions §0.1 item 5.
 2. **Role**. Ask one question with the role labels below. If the host caps options (for example 4), ask "investing for clients / for yourself / research / building on Parallax" first, then narrow.
 3. **Integrator**. Give the integration pointer below. Done.
-4. **Input**. Load the selected workflow; ask for all missing required inputs, not just the coarse Input label in the role table, with one example. Holdings: tickers or RICs with weights, no client names, e.g. `AAPL 40%, MSFT 35%, 7203.T 25%`. Resolve each ticker with `search_stocks` first (should-i-buy resolves its own). A miss: say "<ticker> is not covered by Parallax" and ask for another; never invent a symbol.
+4. **Input**. Load the selected workflow; ask for all missing required inputs, not just the coarse Input label in the role table, with one example. Holdings: tickers or RICs with weights, no client names, e.g. `AAPL 40%, MSFT 35%, 7203.T 25%`. Resolve each ticker with `search_stocks` first (stock-review resolves its own). A miss: say "<ticker> is not covered by Parallax" and ask for another; never invent a symbol.
 5. **Run**. Once the availability and input checks pass, use `invoke-skill` with the hand-off below. Keep the user's input in your message so a retry needs no re-typing.
 6. **After the result**. Stop when the question is answered; otherwise offer up to 2 available relevant follow-ups from the role's list. Offer translation when the user asks or the result is for a client who reads another supported language. Scheduling: offer it only when this host's `schedule-task` binding in conventions §14.2 is present and not marked *verify*. Otherwise do not offer scheduling, do not suggest a recurring or daily run, and do not describe one. Never ask where to deliver output, and never offer delivery to anyone. Once a binding is verified, a scheduling offer after a recurring-shaped result (morning brief, desk call list, watchlist monitor) must confirm the skill, exact inputs, days and time with timezone, where the output appears on this host, and how to stop it.
 
@@ -177,8 +177,8 @@ Role table (internal routing; show only the role labels):
 | Relationship manager | `/parallax-client-review` | holdings | `/parallax-desk-call-list`, `/parallax-morning-brief` |
 | RM support | `/parallax-morning-brief` | holdings | `/parallax-client-review`, `/parallax-desk-call-list` |
 | Research analyst | `/parallax-peer-comparison` | ticker | `/parallax-due-diligence`, `/parallax-earnings-quality` |
-| Wealth advisor | `/parallax-client-review` | holdings | `/parallax-portfolio-checkup`, `/parallax-should-i-buy` |
-| Individual investor | `/parallax-should-i-buy` | ticker | `/parallax-portfolio-checkup`, `/parallax-watchlist-monitor` |
+| Wealth advisor | `/parallax-client-review` | holdings | `/parallax-portfolio-checkup`, `/parallax-stock-review` |
+| Individual investor | `/parallax-stock-review` | ticker | `/parallax-portfolio-checkup`, `/parallax-watchlist-monitor` |
 | Building on Parallax | — (see integration pointer) | — | — |
 
 Hand-off: After availability and input checks pass, say "Running /<skill> now." and invoke it.
@@ -208,11 +208,11 @@ Candidate follow-ups (availability check applies):
   - Explicit named comparison ("AAPL vs MSFT") → `/parallax-peer-comparison AAPL.O peers=MSFT.O` after identity resolution; retain both names.
   - Investor-style intent → the requested lens only if available. Never silently replace an unavailable lens with another analysis.
   - Holdings payload with no conflicting task → `/parallax-portfolio-checkup`.
-  - Single ticker with no conflicting task → `/parallax-should-i-buy`.
+  - Single ticker with no conflicting task → `/parallax-stock-review`.
   - Country-only request → `/parallax-macro-outlook` if available.
   - Bare multi-symbol list without comparison/watchlist/portfolio intent → ask which result is wanted; do not infer holdings or compare just by counting symbols.
 - **Material ambiguity waits for clarification.** Name the likely task and bundle missing prerequisites. Do not "confirm while running". If task and payload conflict, clarify rather than discard one.
-- **RIC reminder** once, early, only when needed (AAPL.O format), except `/parallax-should-i-buy` which auto-resolves.
+- **RIC reminder** once, early, only when needed (AAPL.O format), except `/parallax-stock-review` which auto-resolves.
 - **If a skill fails**, preserve the input and state the actual limitation; do not redirect into an unrelated task. Authentication failures use the connect steps.
 - **Never guess the user; ask when it matters.** Greeting stays "Hi — where are we looking today?"; role is optional context, not authority or client suitability.
 - **Never mention credit costs** unless asked.

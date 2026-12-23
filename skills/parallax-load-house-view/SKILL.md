@@ -9,7 +9,7 @@ description: "Ingest a CIO house view (PDF / text / URL / wizard) into the Paral
 
 - Building a portfolio → use /parallax-portfolio-builder
 - One-off scenario / what-if → describe inline to the portfolio skill, don't load as a view
-- Single-stock evaluation → use /parallax-should-i-buy
+- Single-stock evaluation → use /parallax-stock-review
 
 ## Gotchas
 
@@ -420,7 +420,7 @@ Output to user after a successful Step 6:
   excludes:     <count>
 
 Active in: portfolio-builder, rebalance, thematic-screen, morning-brief, client-review, explain-portfolio.
-Conflict-flag only in: should-i-buy, deep-dive.
+Conflict-flag only in: stock-review, deep-dive.
 
 Try it:
   /parallax-portfolio-builder "<your thesis>"     # build a portfolio with this view applied

@@ -14,8 +14,8 @@ from pathlib import Path
 
 @dataclass(frozen=True)
 class EvalSpec:
-    name: str                       # "should-i-buy"
-    command: str                    # "/parallax-should-i-buy" (the registered slash command)
+    name: str                       # "stock-review"
+    command: str                    # "/parallax-stock-review" (the registered slash command)
     skill_md_path: Path             # orchestrator file, for the length guard
     required_sections: list[str]    # sections sections_present demands
     section_labels: list[str]       # all labels the skill can emit (section-text boundaries)

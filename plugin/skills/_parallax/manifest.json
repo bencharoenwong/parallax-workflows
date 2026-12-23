@@ -326,6 +326,10 @@
     },
     "parallax-should-i-buy": {
       "plugin": true,
+      "web": false
+    },
+    "parallax-stock-review": {
+      "plugin": true,
       "web": true,
       "web_description": "Quick stock evaluation: company overview, Parallax factor scores, financial health, trends, macro context, dividends, news, and analyst outlook in plain language. Accepts plain tickers or RICs.",
       "starts": {
@@ -338,7 +342,7 @@
           "input": "ticker"
         }
       },
-      "anchors_key": "should-i-buy",
+      "anchors_key": "stock-review",
       "anchors": [
         "^\\s{0,3}(?:#{1,4}\\s*.*\\b|\\*\\*\\s*)(?:the company|should i buy|stock (?:review|evaluation))\\b",
         "^\\s{0,3}(?:#{1,4}\\s+)?>?\\s*\\*\\*[^*]+\\*\\*\\s+stock review\\b"

@@ -12,7 +12,7 @@ Equity research workflows for [Parallax](https://parallax.chicago.global), avail
 - **RM support** — Prepares briefs and reviews for an RM. Start with `/parallax-morning-brief`.
 - **Research analyst** — Researches single names and peers. Start with `/parallax-peer-comparison`.
 - **Wealth advisor** — Reviews client portfolios in plain language. Start with `/parallax-client-review`.
-- **Individual investor** — Checks stocks and a personal portfolio. Start with `/parallax-should-i-buy`.
+- **Individual investor** — Checks stocks and a personal portfolio. Start with `/parallax-stock-review`.
 <!-- who-for:end -->
 - **Building on Parallax** — embedding Parallax into internal research tools, B-CIO synthesis layers, white-label investment products. Workflows are reference implementations under MIT — fork them, modify the prompts, swap the inputs, ship in your own harness.
 
@@ -40,10 +40,10 @@ Once connected, try one of these:
 | Task | Prompt |
 |---|---|
 | Find a workflow for your role | `Hi Parallax, I'm new here` |
-| Evaluate a stock | `Should I buy AAPL?` |
+| Evaluate a stock | `Review AAPL: pros, cons and scores` |
 | Review a portfolio | `Check my portfolio: AAPL 40%, MSFT 60%` |
 
-You can also select a skill from Claude's `/` menu. In Claude Code, the explicit plugin command is `/parallax:parallax-should-i-buy AAPL`.
+You can also select a skill from Claude's `/` menu. In Claude Code, the explicit plugin command is `/parallax:parallax-stock-review AAPL`.
 
 ## What's in this repo
 
@@ -160,7 +160,8 @@ The plugin is the account-wide path. Skill upload packages are independent fallb
 | [parallax-rebalance](skills/parallax-rebalance/SKILL.md) | Plugin, Skill upload |
 | [parallax-scenario-analysis](skills/parallax-scenario-analysis/SKILL.md) | Plugin, Skill upload |
 | [parallax-score-explainer](skills/parallax-score-explainer/SKILL.md) | Plugin, Skill upload |
-| [parallax-should-i-buy](skills/parallax-should-i-buy/SKILL.md) | Plugin, Skill upload |
+| [parallax-should-i-buy](skills/parallax-should-i-buy/SKILL.md) | Plugin |
+| [parallax-stock-review](skills/parallax-stock-review/SKILL.md) | Plugin, Skill upload |
 | [parallax-stress-house-view](skills/parallax-stress-house-view/SKILL.md) | Full clone only |
 | [parallax-stress-test-thesis](skills/parallax-stress-test-thesis/SKILL.md) | Full clone only |
 | [parallax-thematic-screen](skills/parallax-thematic-screen/SKILL.md) | Plugin |
@@ -180,13 +181,13 @@ Each workflow has a `SKILL.md` entry point. Start with the full clone from [Inte
 
 ```bash
 export PARALLAX_ROOT="$HOME/parallax-workflows"
-cp -r "$PARALLAX_ROOT/skills/parallax-should-i-buy" "$PARALLAX_ROOT/skills/my-should-i-buy"
-$EDITOR "$PARALLAX_ROOT/skills/my-should-i-buy/SKILL.md"
+cp -r "$PARALLAX_ROOT/skills/parallax-stock-review" "$PARALLAX_ROOT/skills/my-stock-review"
+$EDITOR "$PARALLAX_ROOT/skills/my-stock-review/SKILL.md"
 bash "$PARALLAX_ROOT/install.sh"
 ```
 
 Set `EDITOR` to your editor before running the example.
-In the copied entry point, change the frontmatter `name` to `my-should-i-buy`.
+In the copied entry point, change the frontmatter `name` to `my-stock-review`.
 Restart Claude Code to load the copied skill.
 The installer preserves existing skill symlinks into the clone; edits through those links are available without copying again.
 
@@ -224,7 +225,7 @@ Implementation lives in `skills/_parallax/house-view/audit_chain.py`, `chain_emi
 
 | Command | What it does |
 |---|---|
-| `/parallax-should-i-buy AAPL` | Quick evaluation — two-lens read (Fundamentals + Technicals), scores, macro, dividends, news, outlook |
+| `/parallax-stock-review AAPL` | Quick evaluation — two-lens read (Fundamentals + Technicals), scores, macro, dividends, news, outlook |
 | `/parallax-deep-dive AAPL.O` | Full analysis with technicals and AI assessment |
 | `/parallax-due-diligence AAPL.O` | All financials, Palepu framework, Parallax research report |
 | `/parallax-earnings-quality AAPL.O` | Accruals, revenue quality, manipulation risk |
@@ -285,7 +286,7 @@ Bring your own house view. The CIO memo, IC strategy doc, or macro-desk PDF that
 3. **Audit was a design input.** Every save writes a hash-chained audit entry, an Ed25519-signed reasoning chain, and a per-tilt provenance record. `--export` produces a regulator-grade bundle. `--why tilts.factors.momentum` traces any tilt back to the source span (or rule, or manual edit) that generated it.
 4. **PDF extraction is not deterministic.** LLM-based extraction can read the same document differently on different runs, especially on long PDFs. Nothing is saved without your confirmation at the gate — treat the draft YAML as a first read to check, not a precise transcription of the source.
 
-Active view is consumed by: `parallax-portfolio-builder`, `parallax-rebalance`, `parallax-thematic-screen`, `parallax-morning-brief`, `parallax-client-review`, `parallax-explain-portfolio`, `parallax-event-review`, `parallax-country-deep-dive`, `parallax-portfolio-checkup`, `parallax-scenario-analysis`. Conflict-flag-only by: `parallax-should-i-buy`, `parallax-deep-dive`, `parallax-peer-comparison`, `parallax-due-diligence`, `parallax-pair-finder`, `parallax-stress-test-thesis`. Read-only annotation or outlook (no tilts): `parallax-desk-call-list` (annotates movers), `parallax-cio-letter-prep` (forward-outlook section only). Regime-alignment note only (no tilts): `parallax-macro-outlook`. See `skills/parallax-load-house-view/samples/` for sample CIO views, `skills/_parallax/house-view/loader.md` for the multiplier mapping and conflict-resolution rules, and `skills/_parallax/house-view/README.md` for the module reference.
+Active view is consumed by: `parallax-portfolio-builder`, `parallax-rebalance`, `parallax-thematic-screen`, `parallax-morning-brief`, `parallax-client-review`, `parallax-explain-portfolio`, `parallax-event-review`, `parallax-country-deep-dive`, `parallax-portfolio-checkup`, `parallax-scenario-analysis`. Conflict-flag-only by: `parallax-stock-review`, `parallax-deep-dive`, `parallax-peer-comparison`, `parallax-due-diligence`, `parallax-pair-finder`, `parallax-stress-test-thesis`. Read-only annotation or outlook (no tilts): `parallax-desk-call-list` (annotates movers), `parallax-cio-letter-prep` (forward-outlook section only). Regime-alignment note only (no tilts): `parallax-macro-outlook`. See `skills/parallax-load-house-view/samples/` for sample CIO views, `skills/_parallax/house-view/loader.md` for the multiplier mapping and conflict-resolution rules, and `skills/_parallax/house-view/README.md` for the module reference.
 
 `parallax-portfolio-builder`, `parallax-rebalance`, and `parallax-thematic-screen` JIT-load `skills/_parallax/house-view/auto-on-load-judge-pattern.md` and auto-fire `/parallax-judge-house-view --dry --json` when the active view is at least 30 days old; a one-line banner surfaces only on `drift_material` severity. `parallax-morning-brief` surfaces a conditional one-liner suggesting the judge when its existing Batch B alignment check detects ≥3 misaligned holdings. `parallax-client-review` and `parallax-explain-portfolio` deliberately skip the auto-on-load drift gate (compliance + retrospective-replay contexts respectively).
 
@@ -343,7 +344,7 @@ Standalone `.skill` packages include the same validator helper and can be built 
 
 ### Symbol Format
 
-Symbols use RIC format: exchange-qualified symbols such as AAPL.O or 7203.T. `/parallax-should-i-buy` auto-resolves plain tickers (AAPL); other workflows require RIC format.
+Symbols use RIC format: exchange-qualified symbols such as AAPL.O or 7203.T. `/parallax-stock-review` auto-resolves plain tickers (AAPL); other workflows require RIC format.
 
 | Exchange | Suffix | Example |
 |---|---|---|
@@ -363,7 +364,7 @@ credits; research and synthesis jobs retain their stated prices. Planning exampl
 
 | Workflow | Credits | Assumptions |
 |---|---|---|
-| `/parallax-should-i-buy` | 10.55–20.55 | Up to two tactical macro markets |
+| `/parallax-stock-review` | 10.55–20.55 | Up to two tactical macro markets |
 | `/parallax-due-diligence` | 15.35 / 25.35 | Core analysis / confirmed full report |
 | `/parallax-portfolio-checkup` | 7.5–17.5 | Ten holdings, one-to-three tactical markets |
 
@@ -391,7 +392,7 @@ For workflow templates, see [Contributing](CONTRIBUTING.md#reference-templates).
 ## Known Limitations
 
 - **Publicly traded securities only** — most workflows are equity-only; `/parallax-desk-call-list` also prices ETFs, but ETF score and news enrichment is unavailable
-- **RIC format required** for most workflows (except `/parallax-should-i-buy`)
+- **RIC format required** for most workflows (except `/parallax-stock-review`)
 - **`build_stock_universe` uses keyword matching** — use sector-level queries ("US large cap consumer staples"), not abstract concepts ("pricing power in stagflation")
 - **Peer groups are industry-based** — mega-caps may be compared to smaller industry peers
 - **`check_macro_health` is deprecated** — use `check_api_health` for liveness or `list_macro_countries` for coverage (see `skills/_parallax/token-costs.md`)

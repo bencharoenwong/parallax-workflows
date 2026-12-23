@@ -262,7 +262,7 @@ Read `skills/_parallax/skill-structure-conventions.md` first — it defines the 
 - `skills/parallax-load-house-view/` — multi-stage workflow with schema, validation, audit chain, and signed reasoning chains. Use as the reference for any skill that needs persistence + audit guarantees.
 - `skills/_parallax/white-label/` — extraction + validation pattern, modular tests under `tests/`. When wiring a new visual-rendering consumer skill, JIT-load `_parallax/white-label/integration-pattern.md` (the canonical §1–§9 consumer-side contract) via the `<!-- white-label: integration-pattern.md -->` sentinel; the drift gate at `tests/test_integration_pattern_referenced.py` enforces the sentinel ↔ load-directive pairing and will fail the build on silent drift.
 
-Older skills (`parallax-deep-dive`, `parallax-peer-comparison`, `parallax-due-diligence`, `parallax-should-i-buy`) predate this discipline and remain SKILL.md-only — that is fine for prompt-orchestration skills with no Python plumbing. **Don't refactor them mechanically just to match.** Upgrade only when a real reason to touch them surfaces (a bug, a new feature, observed user friction).
+Older skills (`parallax-deep-dive`, `parallax-peer-comparison`, `parallax-due-diligence`, `parallax-stock-review`) predate this discipline and remain SKILL.md-only — that is fine for prompt-orchestration skills with no Python plumbing. **Don't refactor them mechanically just to match.** Upgrade only when a real reason to touch them surfaces (a bug, a new feature, observed user friction).
 
 ## License
 

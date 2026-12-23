@@ -89,7 +89,8 @@ Macro overview totals below show normal and conditional maximum prices separatel
 | `/parallax-score-explainer` | **0 / 0.25 / 5.15** | Methodology-only 0, or 0.05 with symbol identity; current-score explanation 0.25; change explanation 5.15. Explicitly requested report +10. |
 | `/parallax-peer-comparison` | **0.8 automatic / 0.9 explicit** | Three verified equities, with unsuccessful HTTP ETF probes. For L priced legs and E equity histories: automatic `0.2 + 0.1L + 0.1E + 0.1P`; explicit `0.2L + 0.1E + 0.1P`. |
 | `/parallax-halal-screen` | **0.25 per full screen** | Identity + balance + income + history; prohibited activity can stop at 0.05. Optional Palepu +5/name; portfolio redundancy +0.1/selected compliant holding; alternatives add universe and screening calls. |
-| `/parallax-should-i-buy` | **10.55–20.55** | Baseline 10.55 plus 5 per explicit tactical market, up to two. |
+| `/parallax-stock-review` | **10.55–20.55** | Baseline 10.55 plus 5 per explicit tactical market, up to two. |
+| `/parallax-should-i-buy` | **10.55–20.55** | Old name of `/parallax-stock-review`; same calls and cost. |
 | `/parallax-earnings-quality` | **20.3** | Identity, three financial statements, history, Palepu, news and assessment. |
 | `/parallax-credit-lens` | **5.5** | Identity 0.05 + four statements/snapshot/score history 0.4 + Palepu/telemetry 5.05. |
 | `/parallax-due-diligence` | **15.35 / 25.35** | Core financials, history, technicals, news and Palepu; confirmed full report +10. |
@@ -163,4 +164,4 @@ Examples at22 runs per month, before optional branches or view surcharges:
 
 - `/parallax-desk-call-list` (~32.55 credits for U20/E6/K10) uses716.1 credits monthly.
 - `/parallax-morning-brief` (~22.55 credits for ten holdings, three news jobs and one normal overview) uses496.1 credits monthly; overview reassembly increases it.
-- `/parallax-should-i-buy` (20.55 credits with two tactical markets), twenty checks, uses411 credits.
+- `/parallax-stock-review` (20.55 credits with two tactical markets), twenty checks, uses411 credits.

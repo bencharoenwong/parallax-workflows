@@ -11,7 +11,7 @@ description: "Applies the Buffett-style factor profile (per Frazzini-Kabiller-Pe
 
 - Portfolio-level analysis → use /parallax-morning-brief or /parallax-portfolio-checkup
 - Full due diligence → use /parallax-due-diligence
-- Quick stock evaluation without a specific investor lens → use /parallax-should-i-buy
+- Quick stock evaluation without a specific investor lens → use /parallax-stock-review
 - Peer comparison → use /parallax-peer-comparison
 - Running backtests (not covered by Parallax workflows)
 - Other investor profiles → use /parallax-ai-greenblatt, /parallax-ai-klarman, /parallax-ai-soros, /parallax-ai-ptj
