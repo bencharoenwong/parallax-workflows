@@ -45,7 +45,7 @@ holdings and currency fields.
 
 ## 0.0 Pre-flight (before any data gathering)
 
-Run this once at the top of any workflow that calls Parallax, **before the first data call** — not as a mid-run recovery:
+Run this once at the top of any workflow that calls Parallax, **before the first data call** — not as a mid-run recovery. The one exception is item 5, which also applies when every data call fails:
 
 0. **Read files, do not shell them.** Read every convention, reference and house-view file with `load-reference` (the Read tool on Claude Code), never `cd`, `cat`, `sed` or `grep` in the shell. Run each documented command exactly as written, one per `run-shell` call, with no `cd`, `;` or `&&` chain, or `echo $?` added; `run-shell` already reports the exit code.
 1. **Resolve paths.** Resolve every `_parallax/...` conventions and house-view path to the canonical `parallax-workflows` copy (see `_parallax/skill-structure-conventions.md` → "Canonical source & path resolution"). Do not assume the installed skill directory contains them.

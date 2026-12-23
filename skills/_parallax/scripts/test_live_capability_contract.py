@@ -55,6 +55,7 @@ def test_no_parallax_data_stops_the_workflow(skill_root: str) -> None:
     preflight = text.split("## 0.0 Pre-flight", 1)[1].split("\n## ", 1)[0]
     rule = next(ln for ln in preflight.splitlines() if ln.startswith("5. "))
     assert "Stop there." in rule
+    assert "every data call fails on sign-in or connection" in rule
     assert "Do not fill the gap with web search" in rule
     assert "Give no view" in rule
     assert "any skill's own failure mode" in rule
@@ -74,6 +75,14 @@ def test_skills_outside_the_shared_preflight_carry_the_stop(skill_root: str) -> 
         assert any(
             "stop" in ln and "from web search, other sources or memory" in ln for ln in lines
         ), name
+
+
+@pytest.mark.parametrize("skill_root", SKILL_ROOTS)
+def test_white_label_report_stops_when_sign_in_fails(skill_root: str) -> None:
+    text = _read(f"{skill_root}/parallax-white-label-stock-report/SKILL.md")
+    rule = next(ln for ln in text.splitlines() if "from web search, other sources or memory" in ln)
+    assert "every data call fails on sign-in or connection" in rule
+    assert "give the connect steps" in rule
 
 
 @pytest.mark.parametrize("skill_root", SKILL_ROOTS)
