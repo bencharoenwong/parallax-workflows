@@ -1,14 +1,14 @@
-# Recommendation Priority Matrix
+# Review Priority Matrix
 
 ## Priority Levels
 
 Priority is determined by the number of overlapping health flags on a single holding.
 
-| Priority | Condition | Typical Actions |
-|---|---|---|
-| **High** | 3+ flags overlap on one holding | Trim, Exit, Reweight |
-| **Medium** | 2 flags overlap on one holding | Investigate, Trim |
-| **Low** | 1 flag only | Monitor, Hold |
+| Priority | Condition |
+|---|---|
+| **High** | 3+ flags overlap on one holding |
+| **Medium** | 2 flags overlap on one holding |
+| **Low** | 1 flag only |
 
 ## Health Flags
 
@@ -26,19 +26,19 @@ Same taxonomy and threshold values as `parallax-portfolio-checkup/references/hea
 
 The 15% single-holding / 45% top-3 concentration cutoffs (and the <7-holding structural caveat in `parallax-conventions.md`) are calibrated for concentrated advisor/retail-scale books; on institutional-scale books they rarely trigger. Scale-aware (percentile/HHI) thresholds and per-mandate overrides are a documented roadmap item — until then, state this calibration scope in output when the book exceeds ~30 holdings.
 
-## Recommendation Types
+## Statuses
 
-Action types are analytical classifications per `parallax-conventions.md` §12 — informational, not trade instructions; the §12.3 plain-label mode maps each type to a neutral status description for retail-suitable rendering.
+A status describes what was found. It does not tell the reader what to do. Use these labels in every audience mode, per `parallax-conventions.md` §12.
 
-| Type | When to Use | Description |
-|---|---|---|
-| **Trim** | Concentration + other flags | Classification: flagged for partial-position review — weight above threshold |
-| **Exit** | 3+ flags + deteriorating score trend | Classification: flagged for full-position review — multiple converging negatives |
-| **Hold** | Stable/improving scores, no flags | Classification: no threshold breach |
-| **Investigate** | 2 flags but ambiguous signal | Classification: flagged for further review — ambiguous signal, see `/parallax-deep-dive` |
-| **Reweight** | Concentration without other flags | Classification: flagged for allocation review — concentration risk without other flags |
+| Status | When to use |
+|---|---|
+| **Flagged for full-position review** | 3+ flags and a deteriorating score trend |
+| **Flagged for partial-position review** | Concentration with other flags |
+| **Flagged for allocation review** | Concentration without other flags |
+| **Flagged for further review** | Any other combination of one or more flags; see `/parallax-deep-dive` |
+| **No threshold breach** | No flags |
 
-Every recommendation must cite a **specific flag or data finding**. No generic advice like "consider diversifying."
+Every status must cite a **specific flag or data finding**. No generic advice like "consider diversifying."
 
 ## Per-Holding Drill-Down Prioritization
 

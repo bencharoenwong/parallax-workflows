@@ -102,7 +102,7 @@ User picks Portfolio → ask only for missing task/input details:
 | Client meeting / RM prep | `/parallax-client-review` |
 | Morning brief / daily | `/parallax-morning-brief` |
 | Desk / multiple clients / who do I call | `/parallax-desk-call-list` |
-| Rebalance / trades | `/parallax-rebalance` |
+| Rebalance / check against limits | `/parallax-rebalance` |
 | Stress test / what if | `/parallax-scenario-analysis` |
 
 Load the selected workflow and ask for its required original inputs: holdings for a book, client books for a desk, holdings plus the shock/event for a scenario. Do not convert a desk into one portfolio or invent equal weights for a symbol list.

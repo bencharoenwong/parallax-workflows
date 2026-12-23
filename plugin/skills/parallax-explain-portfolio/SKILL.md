@@ -1,6 +1,6 @@
 ---
 name: parallax-explain-portfolio
-description: "Reactive portfolio performance attribution: describe a drawdown using measured holding contributions and qualitative market/regime, factor/thematic, and stock-specific context. Also called 'drawdown attribution' or 'performance attribution' in PM/RIA vocabulary. Reports price/score divergence as an observation, competing explanations and unresolved evidence; it does not infer transience or investment actions from score stability. Triggered when a client asks 'why am I down X%?'. Holdings as [{symbol, weight}]. NOT for proactive health checks (use /parallax-portfolio-checkup), not for forward-looking reviews (use /parallax-client-review), not for hypothetical scenarios (use /parallax-scenario-analysis), not for trade recommendations (use /parallax-rebalance)."
+description: "Reactive portfolio performance attribution: describe a drawdown using measured holding contributions and qualitative market/regime, factor/thematic, and stock-specific context. Also called 'drawdown attribution' or 'performance attribution' in PM/RIA vocabulary. Reports price/score divergence as an observation, competing explanations and unresolved evidence; it does not infer transience or investment actions from score stability. Triggered when a client asks 'why am I down X%?'. Holdings as [{symbol, weight}]. NOT for proactive health checks (use /parallax-portfolio-checkup), not for forward-looking reviews (use /parallax-client-review), not for hypothetical scenarios (use /parallax-scenario-analysis), not for checking a book against your limits (use /parallax-rebalance)."
 ---
 
 <!-- white-label: integration-pattern.md -->
@@ -13,7 +13,7 @@ description: "Reactive portfolio performance attribution: describe a drawdown us
 - Scheduled client meeting prep → use /parallax-client-review
 - Hypothetical scenario / news event → use /parallax-scenario-analysis
 - Low-cost review of how a book did over a named past event, with fund look-through → use /parallax-event-review
-- Rebalancing trade recommendations → use /parallax-rebalance
+- Checking a book against limits you set → use /parallax-rebalance
 - Single stock analysis → use /parallax-stock-review
 
 ## Gotchas

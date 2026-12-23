@@ -517,23 +517,23 @@ Rendered classifications and candidate actions are observational statements abou
 
 **Forbidden:** reader-directed imperative trade verbs ("sell", "buy", "trim", "exit this position"), first-person advice framing ("we recommend", "you should"), or "should" applied to a trade action.
 
-**Permitted:** capitalized action-type labels (Exit, Trim, Reweight, Investigate, Hold) when the label is defined by a cited matrix or threshold table, and each instance cites the specific flag or finding that produced it — the label names a classification, not a directive.
+**Permitted:** neutral status labels (§12.3) when a cited matrix or threshold table defines the label, and each instance cites the specific flag or finding that produced it. A status names what was found. The words Exit, Trim, Reweight, Hold, Buy and Sell are not status labels in any audience mode.
 
 ### §12.2 Required framing devices
 
-Any section that renders an action-type table or a candidate-action list MUST carry:
+Any section that renders a status table or a list of holdings for review MUST carry:
 
 1. **A one-line informational preface** immediately above the table, stating that the section is an analytical classification, not an instruction.
 2. **Conditional/descriptive rationale verbs** ("flags", "sits above", "diverges from") in place of imperative verbs in the rationale column or supporting prose.
 3. A pointer to an existing reference pattern rather than inventing new framing per skill — `parallax-portfolio-checkup`'s question-framed "Consider" section and `parallax-pair-finder`'s informational halt are the reference patterns (cited by skill name only).
 
-### §12.3 Suppressible action-label mode
+### §12.3 Neutral status labels
 
-Skills that render action-type labels MUST support an `action_labels=plain` render directive that maps each label to a neutral status description instead of an action-type word (e.g., Exit → "flagged for full-position review", Trim → "flagged for partial-position review", Reweight → "flagged for allocation review", Investigate → "flagged for further review", Hold → "no threshold breach"), for retail-suitable deployments. Under `action_labels=plain`, any magnitude accompanying a label renders as distance-to-threshold arithmetic (current value vs. published cutoff), not a suggested trade size.
+Skills that classify holdings MUST use neutral status labels in every audience mode: "flagged for full-position review", "flagged for partial-position review", "flagged for allocation review", "flagged for further review" and "no threshold breach". A skill may define its own neutral labels in its own steps. `action_labels=plain` is still accepted and changes nothing. A magnitude beside a label renders as distance-to-threshold arithmetic (current value vs. published cutoff), never as a suggested trade size.
 
 ### §12.4 Consumer reference pattern
 
-Skills MUST render this section by reference, not by inlining its prose, per the same pattern as §9 and §11. Example Output Format directive: `Render the informational preface and action-label framing per parallax-conventions.md §12.` Inlining creates drift risk — a future tightening of the forbidden-language list propagates to all consumers automatically only if they reference this section rather than copy it.
+Skills MUST render this section by reference, not by inlining its prose, per the same pattern as §9 and §11. Example Output Format directive: `Render the informational preface and status labels per parallax-conventions.md §12.` Inlining creates drift risk — a future tightening of the forbidden-language list propagates to all consumers automatically only if they reference this section rather than copy it.
 
 ---
 
@@ -560,7 +560,7 @@ Unrecognized values fall back to `internal_analyst` with a one-line notice in th
 |---|---|---|
 | Factor names (VALUE/QUALITY/MOMENTUM/DEFENSIVE) | raw pillar names | each carries the plain-language gloss from the canonical table in §13.3 |
 | Verdict-sensitivity lines (§11) | rendered | **omitted** (the verdict itself is unchanged; the flip-arithmetic line is analyst apparatus) |
-| Action-type labels (§12.3) | as defined | `action_labels=plain` is **implied** — neutral status descriptions |
+| Status labels (§12.3) | neutral status descriptions | neutral status descriptions |
 | Published-cutoff arithmetic in body prose | rendered | state the classification and its plain-language meaning; omit the cutoff arithmetic |
 | Methodology/ops apparatus (tool sequences, credit-cost lines, per-cell source-tag columns) | inline | **relocated** to a clearly-separable trailing "Methodology appendix (internal)" section, or omitted where nothing requires retention. Anything under a compliance contract (e.g. portfolio-builder Tilt Source tags) is relocated, **never deleted** |
 | Footer ("About This Report") | rendered | rendered, plus one extra line: `Audience mode: client-safe` (auditability of mode state) |

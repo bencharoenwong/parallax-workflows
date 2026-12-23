@@ -1,6 +1,6 @@
 ---
 name: parallax-portfolio-checkup
-description: "Individual investor portfolio checkup: health flags, factor scores, redundancy, macro context, and plain-language recommendations via Parallax MCP tools. Holdings as [{symbol, weight}]. NOT for fund manager briefs (use /parallax-morning-brief), not for client reviews (use /parallax-client-review), not for drawdown attribution (use /parallax-explain-portfolio), not for trade recommendations (use /parallax-rebalance), not for single stocks (use /parallax-stock-review)."
+description: "Individual investor portfolio checkup: health flags, factor scores, redundancy, macro context, and plain-language recommendations via Parallax MCP tools. Holdings as [{symbol, weight}]. NOT for fund manager briefs (use /parallax-morning-brief), not for client reviews (use /parallax-client-review), not for drawdown attribution (use /parallax-explain-portfolio), not for checking a book against your limits (use /parallax-rebalance), not for single stocks (use /parallax-stock-review)."
 ---
 
 <!-- white-label: integration-pattern.md -->
@@ -12,7 +12,7 @@ description: "Individual investor portfolio checkup: health flags, factor scores
 - Fund manager morning brief → use /parallax-morning-brief
 - Client portfolio review (RIA) → use /parallax-client-review
 - "Why am I down?" attribution → use /parallax-explain-portfolio
-- Trade recommendations → use /parallax-rebalance
+- Weights that would meet limits you set → use /parallax-rebalance
 - Single stock analysis → use /parallax-stock-review
 - Portfolio with significant ETF allocation → equity scope only in v1; ETF holdings fail V2 scoring and may silently mismap in V1. A comprehensive proactive ETF health assessment is unsupported here; do not assign equity scores or a full-book health badge to ETFs. Offer /parallax-explain-portfolio only when the user actually asks about a drawdown/return over a period, preserving that concern. Do not invent a loss question to obtain an ETF-aware route.
 

@@ -1098,7 +1098,7 @@ def run_pipeline(policy: dict | None, exposures: dict | None,
             detail=(f"mandate.max_position_weight {resolved_position_cap} is carried and "
                     "validated but NOT evaluated by S0-S2: these diagnostics operate on "
                     "segment aggregates, not per-holding weights. It binds only in the "
-                    "holdings-level S3 reconciliation solve."),
+                    "per-holding limits of /parallax-rebalance."),
         ))
 
     forced_fallback = {e.dimension for e in errors

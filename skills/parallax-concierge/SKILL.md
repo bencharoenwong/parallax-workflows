@@ -104,7 +104,7 @@ User picks Portfolio → ask only for missing task/input details:
 | Client meeting / RM prep | `/parallax-client-review` |
 | Morning brief / daily | `/parallax-morning-brief` |
 | Desk / multiple clients / who do I call | `/parallax-desk-call-list` |
-| Rebalance / trades | `/parallax-rebalance` |
+| Rebalance / check against limits | `/parallax-rebalance` |
 | Stress test / what if | `/parallax-scenario-analysis` |
 | CIO / quarterly letter prep | `/parallax-cio-letter-prep` |
 

@@ -64,6 +64,25 @@ def _section_present(prose: str, heading: str) -> bool:
     return False
 
 
+_TRADE_VERB = re.compile(
+    r"\b(?:(?:trim|exit|reweight|buy|sell|reduc|add)"
+    r"(?:e|es|ed|s|ing|med|ming|ted|ting)?|sold|hold)\b",
+    re.I,
+)
+# Only an explicit denial of advice is exempt, and only up to the next stop.
+_NEGATED = re.compile(
+    r"\b(?:(?:not|never)\s+(?:advice|an instruction|a recommendation)"
+    r"|(?:does|do) not (?:tell|recommend))\b[^.;|\n]*",
+    re.I,
+)
+
+
+def trade_verb(text: str) -> str | None:
+    """Return the first word that tells the reader to trade, or None."""
+    hit = _TRADE_VERB.search(_NEGATED.sub("", text))
+    return hit.group(0) if hit else None
+
+
 def _section_text(prose: str, heading: str, labels: list[str]) -> str:
     """Return one section's text: from its label line to the next section's.
 

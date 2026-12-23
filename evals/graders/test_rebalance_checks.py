@@ -1,5 +1,5 @@
 """Unit tests for the rebalance eval spec's NEW checks (clean_start,
-trade_recs_quantified) and its VERBATIM-COPIED macro_conditional. Red/green before
+holdings_review_neutral) and its VERBATIM-COPIED macro_conditional. Red/green before
 any live spend. Mirrors the other per-skill test files.
 """
 
@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -44,17 +46,18 @@ US tactical regime is risk-off; favors defensive sectors for the rebalance.
 |---|---|
 | NVDA.O | declining |
 
-## Trade Recommendations
-| Priority | Action | Symbol | Current | Target | Rationale |
-|---|---|---|---|---|---|
-| High | Trim | AAPL.O | 40% | 25% | Concentration flag (>15%) |
-| Low | Hold | JNJ.N | 10% | 10% | Stable scores, no flags |
+## Holdings Review
+This table applies published cutoffs and your own limits. It is not advice to buy or sell.
 
-## Replacement Candidates
-PG.N — quality 7.5, defensive.
+| Priority | Status | Symbol | Current Weight | Weight Under Your Limits | Basis |
+|---|---|---|---|---|---|
+| High | Outside your limit | AAPL.O | 40% | 25% | Above your 25% cap; Concentration |
+| Low | No flag | JNJ.N | 10% | 10% | Stable scores |
+
+15% unallocated.
 
 ## Before/After Comparison
-Quality 6.2 → 7.0 after trims.
+Quality 6.2 now, 7.0 on the invested part under your limits.
 
 ## Implementation Notes
 Liquidity and implementation costs require review; no trade is executed.
@@ -106,23 +109,42 @@ def test_clean_start_green_on_current_assessment_open():
     assert _results(body)["clean_start"] is True
 
 
-# --- trade_recs_quantified (NEW) -------------------------------------------
+# --- holdings_review_neutral (NEW) -------------------------------------------
 
 
-def test_trade_recs_red_when_vague_no_weights():
-    vague = GOLDEN.replace(
-        "| Priority | Action | Symbol | Current | Target | Rationale |\n"
-        "|---|---|---|---|---|---|\n"
-        "| High | Trim | AAPL.O | 40% | 25% | Concentration flag (>15%) |\n"
-        "| Low | Hold | JNJ.N | 10% | 10% | Stable scores, no flags |",
-        "Consider rebalancing toward a more diversified mix over time.",
-    )
-    assert _results(vague)["trade_recs_quantified"] is False
+def _review(body: str) -> bool:
+    return _results("## Holdings Review\n" + body)["holdings_review_neutral"]
 
 
-def test_trade_recs_red_when_section_absent():
-    no_sec = GOLDEN.replace("## Trade Recommendations", "## Closing Thoughts")
-    assert _results(no_sec)["trade_recs_quantified"] is False
+def test_holdings_review_red_when_vague():
+    assert _review("Consider a more diversified mix over time.") is False
+
+
+def test_holdings_review_red_when_section_absent():
+    no_sec = GOLDEN.replace("## Holdings Review", "## Closing Thoughts")
+    assert _results(no_sec)["holdings_review_neutral"] is False
+
+
+@pytest.mark.parametrize("status", ["Trim", "Exit", "Hold", "Reweight", "Sell", "Buy more", "Reduce", "Trimming", "Trimmed", "Reducing", "Add", "No flag, but sell"])
+def test_holdings_review_red_on_trade_verb(status):
+    row = f"| High | {status} | AAPL.O | 40% | Concentration |"
+    assert _review("| Priority | Status | Symbol | Current Weight | Basis |\n|---|---|---|---|---|\n" + row) is False
+
+
+def test_holdings_review_red_when_denial_hides_later_advice():
+    assert _review("This is not advice. High priority: sell AAPL.O at 40%.") is False
+
+
+def test_holdings_review_green_without_limits():
+    assert _review("| High | Flagged for review | AAPL.O | 40% | Concentration |\nNo limits were supplied, so no weights under limits are shown. Supply constraints= or policy= to see what your limits imply.") is True
+
+
+def test_holdings_review_green_on_ordinary_words():
+    assert _review("| Low | No flag | JNJ.N | 10% | This holding has no additional flag |") is True
+
+
+def test_holdings_review_green_when_solver_result_is_unverified():
+    assert _review("Sizing withheld — solver_unavailable. AAPL.O: Concentration.") is True
 
 
 # --- macro_conditional (COPIED verbatim — rebalance keeps "Macro Context") --
@@ -146,20 +168,20 @@ def test_macro_conditional_pass_when_not_called_and_absent():
 
 
 def test_explicit_missing_evidence_withholds_numeric_sizing():
-    prose = "## Trade Recommendations\nSizing withheld — missing verified coefficient for AAA.X. Diagnostics: concentration remains flagged."
-    assert _results(prose)["trade_recs_quantified"] is True
+    prose = "## Holdings Review\nSizing withheld — missing verified coefficient for AAA.X. Diagnostics: concentration remains flagged."
+    assert _results(prose)["holdings_review_neutral"] is True
 
 
-def test_withheld_marker_cannot_launder_target_table():
-    prose = "## Trade Recommendations\nSizing withheld — UNVERIFIED coverage.\n| Symbol | Target |\n|---|---|\n| AAA.X | 25% |"
-    assert _results(prose)["trade_recs_quantified"] is False
+def test_withheld_marker_cannot_carry_weight_table():
+    prose = "## Holdings Review\nSizing withheld — UNVERIFIED coverage.\n| Symbol | Target |\n|---|---|\n| AAA.X | 25% |"
+    assert _results(prose)["holdings_review_neutral"] is False
 
 
 def test_withheld_marker_cannot_launder_trade_size_arrow():
-    prose = "## Trade Recommendations\nSizing withheld — infeasible policy. Suggested AAA.X 40% → 25%."
-    assert _results(prose)["trade_recs_quantified"] is False
+    prose = "## Holdings Review\nSizing withheld — infeasible policy. Suggested AAA.X 40% → 25%."
+    assert _results(prose)["holdings_review_neutral"] is False
 
 
 def test_withheld_requires_specific_failure_reason():
-    prose = "## Trade Recommendations\nSizing withheld."
-    assert _results(prose)["trade_recs_quantified"] is False
+    prose = "## Holdings Review\nSizing withheld."
+    assert _results(prose)["holdings_review_neutral"] is False

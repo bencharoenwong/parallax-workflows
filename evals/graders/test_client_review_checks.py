@@ -48,9 +48,9 @@ NVDA: score trend 6.8 -> 5.9, risk elevated.
 ## Suitability Assessment
 For a conservative income-focused retiree, this aggressive tech book is misaligned.
 
-## Recommended Actions
-- **High — Trim NVDA**: 15% weight + Low Score 4.2.
-- **Low — Hold JPM**: stable scores, no flags.
+## Holdings for Review
+- **High — NVDA, flagged for partial-position review**: 15% weight + Low Score 4.2.
+- **Low — JPM, no threshold breach**: stable scores.
 
 ## Appendix: Methodology
 Parallax factor scores.
@@ -90,21 +90,27 @@ def test_clean_start_green_on_portfolio_summary_open():
     assert _results(body)["clean_start"] is True
 
 
-# --- recommendations_actionable (NEW directive check) ----------------------
+# --- holdings_for_review_neutral (neutral status, no trade verb) ----------------------
 
 
-def test_recommendations_actionable_red_when_no_priority_or_action():
+def test_holdings_for_review_neutral_red_when_no_priority_or_status():
     vague = GOLDEN.replace(
-        "- **High — Trim NVDA**: 15% weight + Low Score 4.2.\n"
-        "- **Low — Hold JPM**: stable scores, no flags.",
+        "- **High — NVDA, flagged for partial-position review**: 15% weight + Low Score 4.2.\n"
+        "- **Low — JPM, no threshold breach**: stable scores.",
         "You may want to think about your overall allocation over time.",
     )
-    assert _results(vague)["recommendations_actionable"] is False
+    assert _results(vague)["holdings_for_review_neutral"] is False
 
 
-def test_recommendations_actionable_red_when_section_absent():
-    no_sec = GOLDEN.replace("## Recommended Actions", "## Closing Notes")
-    assert _results(no_sec)["recommendations_actionable"] is False
+def test_holdings_for_review_neutral_red_when_section_absent():
+    no_sec = GOLDEN.replace("## Holdings for Review", "## Closing Notes")
+    assert _results(no_sec)["holdings_for_review_neutral"] is False
+
+
+def test_holdings_for_review_neutral_red_on_trade_label():
+    for old in ("NVDA, flagged for partial-position review", "JPM, no threshold breach"):
+        for verb in ("Trim NVDA", "Exit NVDA", "Hold JPM", "Reweight NVDA", "Sell NVDA"):
+            assert _results(GOLDEN.replace(old, f"{verb}; {old}"))["holdings_for_review_neutral"] is False
 
 
 # --- macro_in_factor_analysis (ADAPTED from macro_conditional) -------------

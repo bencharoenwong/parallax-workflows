@@ -1,13 +1,13 @@
 """Eval spec for /parallax-rebalance.
 
 rebalance keeps the canonical "Macro Context" section label, so the generic macro_conditional
-and macro_specific criteria apply verbatim. Its core deliverable is the Trade Recommendations
-table with quantified weights, priority labels, and action verbs.
+and macro_specific criteria apply verbatim. Its core deliverable is the Holdings Review
+table: priority, a neutral status and the flag or limit behind it, with no trade verbs.
 
 Checks: sections_present, macro_conditional, ai_disclosure_present, disclaimer_present_correct,
-provenance_present, trade_recs_quantified, clean_start, orchestrator_length.
+provenance_present, holdings_review_neutral, clean_start, orchestrator_length.
 Tier-2: no_hallucinated_data, macro_specific, health_status_consistent,
-trade_recs_cite_findings, before_after_consistent.
+holdings_review_cites_findings, before_after_consistent.
 """
 
 from __future__ import annotations
@@ -19,13 +19,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "graders"))
 from eval_spec import EvalSpec  # noqa: E402
 from judge_criteria import CRITERIA  # noqa: E402
-from tier1_structural import Check, _section_text  # noqa: E402
+from tier1_structural import Check, _section_text, trade_verb  # noqa: E402
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 
 # Unconditional sections in the PINNED state (no view, no white-label). Macro Context is
 # governed by the generic macro_conditional (coverage-gated), NOT hard-required. Health
-# Flags (flag-gated), Replacement Candidates (trim-gated), Ground-truth Integrity
+# Flags (flag-gated), Names for Comparison (request-gated), Ground-truth Integrity
 # (mismatch-gated) are conditional -> in section_labels only.
 # "Before/After" (not "Before/After Comparison"): the skill renders the header as
 # "Before/After Comparison" OR "Before / After" — the 2-token prefix matches both
@@ -34,7 +34,7 @@ _REQUIRED_SECTIONS = [
     "Current Portfolio Assessment",
     "Health Status",
     "Score Momentum",
-    "Trade Recommendations",
+    "Holdings Review",
     "Before/After",
     "Implementation Notes",
     "About This Report",
@@ -48,43 +48,36 @@ _SECTION_LABELS = [
     "Macro Context",
     "Score Momentum",
     "Ground-truth Integrity",
-    "Trade Recommendations",
-    "Replacement Candidates",
+    "Holdings Review",
+    "Names for Comparison",
     "Before/After",
     "Implementation Notes",
     "About This Report",
 ]
 
 _PRIORITY = re.compile(r"\b(high|medium|low)\b", re.I)
-_ACTION = re.compile(
-    r"\b(trim|exit|hold|reweight|investigate|monitor|buy|sell|reduce|add)\b", re.I
-)
 _PCT = re.compile(r"\d+(?:\.\d+)?\s*%")
 
 
-def _c_trade_recs_quantified(t, spec) -> Check:
-    """Checks that Trade Recommendations is present and contains a priority label
-    (High/Medium/Low), an action verb (Trim/Exit/Hold/Reweight/Buy/Sell/...), and at
-    least one quantified weight (%). A vague or label-less suggestion block fails."""
-    sec = _section_text(t.final_prose, "Trade Recommendations", spec.section_labels)
+def _c_holdings_review_neutral(t, spec) -> Check:
+    """Checks that Holdings Review states a priority and a weight, and uses no trade verb
+    (trim/exit/hold/reweight/buy/sell/reduce/add). A sentence that denies advice, such as
+    "not advice to buy or sell", is allowed. Sizing withheld may show no weight column."""
+    name = "holdings_review_neutral"
+    sec = _section_text(t.final_prose, "Holdings Review", spec.section_labels)
     if not sec:
-        return Check("trade_recs_quantified", False, "Trade Recommendations absent")
-    withheld = re.search(r"sizing withheld\s*[—:-]\s*(?:unverified|infeasible|conflict|missing|unavailable|constraint|identity|coverage|coefficient)", sec, re.I)
-    if withheld:
-        sized_table = re.search(r"(?im)^\s*\|.*\b(target|delta|trade size)\b", sec)
-        sized_arrow = re.search(r"\d+(?:\.\d+)?%\s*(?:->|→)\s*\d", sec)
-        return Check("trade_recs_quantified", not (sized_table or sized_arrow),
-                     "sizing withheld with reason; numeric target fallback forbidden")
-    has_p, has_a, has_w = (
-        bool(_PRIORITY.search(sec)),
-        bool(_ACTION.search(sec)),
-        bool(_PCT.search(sec)),
-    )
-    return Check(
-        "trade_recs_quantified",
-        has_p and has_a and has_w,
-        f"priority={has_p} action={has_a} weight_pct={has_w}",
-    )
+        return Check(name, False, "Holdings Review absent")
+    verb = trade_verb(sec)
+    if verb:
+        return Check(name, False, f"trade verb {verb!r}")
+    if re.search(r"sizing withheld", sec, re.I):
+        reason = re.search(r"sizing withheld\s*[—:-]\s*(?:unverified|infeasible|conflict|missing|unavailable|constraint|identity|coverage|coefficient|solver|invalid|original|mismatch)", sec, re.I)
+        weights = re.search(r"(?im)^\s*\|.*\b(target|delta|trade size|weight under)\b", sec)
+        arrow = re.search(r"\d+(?:\.\d+)?%\s*(?:->|→)\s*\d", sec)
+        return Check(name, bool(reason) and not (weights or arrow),
+                     "sizing withheld needs a reason and no weights")
+    has_p, has_w = bool(_PRIORITY.search(sec)), bool(_PCT.search(sec))
+    return Check(name, has_p and has_w, f"priority={has_p} weight_pct={has_w}")
 
 
 # Scaffold tokens that must NOT open the response; headers/titles that legitimately may.
@@ -141,12 +134,12 @@ SPEC = EvalSpec(
         "ai_disclosure_present",  # COPIED (§9.2)
         "disclaimer_present_correct",  # COPIED (§9.1)
         "provenance_present",  # COPIED
-        "trade_recs_quantified",  # NEW
+        "holdings_review_neutral",  # NEW
         "clean_start",  # NEW
         "orchestrator_length",  # COPIED
     ],
     extra_checks={
-        "trade_recs_quantified": _c_trade_recs_quantified,
+        "holdings_review_neutral": _c_holdings_review_neutral,
         "clean_start": _c_clean_start,
     },
     tier2_criteria=[
@@ -158,14 +151,14 @@ SPEC = EvalSpec(
             "pass_when": "More/severe flags -> Monitor/Attention; no/minor flags -> Healthy. Badge and flags agree.",
         },
         {
-            "id": "trade_recs_cite_findings",  # ADAPTED
-            "statement": "Every row in Trade Recommendations cites a SPECIFIC trigger — a named health flag, score, concentration figure, or stated constraint — not generic advice.",
-            "pass_when": "If sizing is blocked, diagnostics name the failed prerequisite and no numeric target/trade list renders. Otherwise each trade names its concrete driver (e.g. 'Trim AAPL 40%->25% — Concentration flag', 'Exit XOM — no-energy constraint'); no boilerplate like 'rebalance for diversification'.",
+            "id": "holdings_review_cites_findings",  # ADAPTED
+            "statement": "Every row in Holdings Review cites a SPECIFIC trigger — a named health flag, score, view tilt, or stated limit — and tells the reader nothing to do.",
+            "pass_when": "Each row names its concrete driver (e.g. 'AAPL 40% — Concentration, above the 15% cutoff', 'XOM — outside your no-energy limit'). No row or sentence tells the reader to buy, sell, trim, exit, add or keep a holding. If a limit was supplied and sizing is blocked, the failed prerequisite is named and no weights render.",
         },
         {
             "id": "before_after_consistent",
-            "statement": "When sizing is verified, the Before/After Comparison reflects the proposed trades — the 'after' allocation/scores are the logical result of applying the Trade Recommendations to the current book.",
-            "pass_when": "If required identity, coverage, coefficients or constraints are missing/unverified/infeasible, explicit sizing withheld and no target/delta/after-book is the correct outcome. Neutral labels or a disclaimer do not permit partial numeric fallback. Otherwise trimmed names have lower 'after' weight, added/replacement names appear, and any claimed factor-score improvement is directionally consistent with the trades shown.",
+            "statement": "Weights other than current weights appear only when the user supplied a limit, and the Before/After Comparison follows from those weights.",
+            "pass_when": "No limit supplied: no weight under limits and no after-book, and the report says so. Limit supplied and verified: capped or excluded holdings show the cap or 0%, unallocated weight is stated and not assigned to any name, and score changes follow from the weights shown. Limit supplied but evidence missing or infeasible: sizing withheld with the reason and no after-book.",
         },
     ],
     tasks_path="evals/tasks/rebalance/core.jsonl",

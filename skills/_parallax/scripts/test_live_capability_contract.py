@@ -138,3 +138,17 @@ def test_double_call_regression_would_fail_the_row_guard() -> None:
         r"^\| `analyze_portfolio` \|", _fetch_section(planted), flags=re.MULTILINE
     )
     assert len(rows) == 2
+
+
+@pytest.mark.parametrize("root", [REPO_ROOT / r for r in SKILL_ROOTS])
+def test_portfolio_workflows_run_no_optimizer(root):
+    for doc in sorted(root.glob("parallax-*/**/*.md")):
+        assert "reconcile.py" not in doc.read_text(encoding="utf-8"), doc
+
+
+@pytest.mark.parametrize("root", [REPO_ROOT / r for r in SKILL_ROOTS])
+def test_shared_review_matrix_has_no_trade_labels(root):
+    hits = sorted(root.glob("**/recommendation-matrix.md"))
+    assert hits
+    for doc in hits:
+        assert not re.search(r"\b(trim|exit|reweight|hold|buy|sell)\b", doc.read_text(encoding="utf-8"), re.I), doc
