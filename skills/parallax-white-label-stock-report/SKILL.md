@@ -77,7 +77,7 @@ Every host interaction below is a host primitive from `parallax-conventions.md` 
 
 ### Step 0 — Pre-flight
 
-1. `discover-tools`: bind `search_stocks`, `get_stock_report`, and `check_job_status` to the exact callables exposed now. `get_stock_report` is async and returns within 45 s; a longer job returns a `job_id` with `status: "running"` instead of a report, and `check_job_status(job_id)` under the conventions §4 check budget is how to pick that job back up (see Failure modes) rather than concluding the report failed.
+1. `discover-tools`: bind `search_stocks`, `get_stock_report`, and `check_job_status` to the exact callables exposed now. `get_stock_report` is async and returns within 45 s; a longer job returns a `job_id` with `status: "running"` instead of a report, and `check_job_status(job_id)` under the conventions §4 check budget is how to pick that job back up (see Failure modes) rather than concluding the report failed. If none is found, a supplied report file or valid same-day cache still renders. Otherwise stop, give the connect steps and the command to rerun, and write no report from web search, other sources or memory.
    <!-- host-note -->
    Claude Code: `ToolSearch` with query `"+Parallax"` before the first Parallax call.
    <!-- /host-note -->

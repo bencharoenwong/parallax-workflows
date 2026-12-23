@@ -50,6 +50,41 @@ def test_shared_contract_makes_live_discovery_authoritative(skill_root: str) -> 
 
 
 @pytest.mark.parametrize("skill_root", SKILL_ROOTS)
+def test_no_parallax_data_stops_the_workflow(skill_root: str) -> None:
+    text = _read(f"{skill_root}/_parallax/parallax-conventions.md")
+    preflight = text.split("## 0.0 Pre-flight", 1)[1].split("\n## ", 1)[0]
+    rule = next(ln for ln in preflight.splitlines() if ln.startswith("5. "))
+    assert "Stop there." in rule
+    assert "Do not fill the gap with web search" in rule
+    assert "Give no view" in rule
+    assert "any skill's own failure mode" in rule
+    assert "needs no Parallax data" in rule
+
+    # The host table must send a missing connector to the stop rule.
+    fail_open = text.split("### §14.3 Fail-open rules", 1)[1]
+    row = next(ln for ln in fail_open.splitlines() if ln.startswith("| `discover-tools` |"))
+    assert "§0.0 item 5" in row
+
+
+@pytest.mark.parametrize("skill_root", SKILL_ROOTS)
+def test_skills_outside_the_shared_preflight_carry_the_stop(skill_root: str) -> None:
+    """These two never load §0.0, so each states the stop itself."""
+    for name in ("parallax-concierge", "parallax-white-label-stock-report"):
+        lines = _read(f"{skill_root}/{name}/SKILL.md").splitlines()
+        assert any(
+            "stop" in ln and "from web search, other sources or memory" in ln for ln in lines
+        ), name
+
+
+@pytest.mark.parametrize("skill_root", SKILL_ROOTS)
+def test_ai_disclosure_does_not_claim_recommendations(skill_root: str) -> None:
+    text = _read(f"{skill_root}/_parallax/parallax-conventions.md")
+    banner = next(ln for ln in text.splitlines() if ln.startswith("> *AI-assisted output."))
+    assert "is LLM-generated" in banner
+    assert "recommendation" not in banner.lower()
+
+
+@pytest.mark.parametrize("skill_root", SKILL_ROOTS)
 def test_rebalance_uses_one_compact_portfolio_call(skill_root: str) -> None:
     text = _read(f"{skill_root}/parallax-rebalance/SKILL.md")
     batch = _fetch_section(text)

@@ -45,13 +45,14 @@ holdings and currency fields.
 
 ## 0.0 Pre-flight (before any data gathering)
 
-Run this once at the top of any stock-review / two-lens / house-view / portfolio workflow, **before the first data call** — not as a mid-run recovery:
+Run this once at the top of any workflow that calls Parallax, **before the first data call** — not as a mid-run recovery:
 
 0. **Read files, do not shell them.** Read every convention, reference and house-view file with `load-reference` (the Read tool on Claude Code), never `cd`, `cat`, `sed` or `grep` in the shell. Run each documented command exactly as written, one per `run-shell` call, with no `cd`, `;` or `&&` chain, or `echo $?` added; `run-shell` already reports the exit code.
 1. **Resolve paths.** Resolve every `_parallax/...` conventions and house-view path to the canonical `parallax-workflows` copy (see `_parallax/skill-structure-conventions.md` → "Canonical source & path resolution"). Do not assume the installed skill directory contains them.
 2. **Discover live capabilities.** Run the `discover-tools` host primitive (§14) once before the first data call; the per-host binding table in §14 says what that means on the current host. Inspect the returned callable names and input schemas, then bind each logical operation used by the workflow to the exact callable exposed in this session.
 3. **Let the live contract win.** Live capability discovery is authoritative for the callable namespace, tool availability, parameter names, required fields, types, and enums. Names and schemas in this repository are implementation notes, not permission to call an alias or argument shape that the runtime did not advertise.
 4. **Abort or degrade cleanly on a gap.** If a required convention/house-view file cannot be resolved, or a required logical capability is absent from the discovered set, **stop for gates or mark the affected display section unavailable per §4.** Tell the operator exactly what is missing. Do not invent a namespace, guess a parameter variant, silently proceed through a gate, or fabricate data.
+5. **No Parallax data, no analysis.** This applies when the workflow needs Parallax data and none can be fetched: discovery finds no Parallax tools, or every data call fails on sign-in or connection. Stop there. Say that Parallax is not connected, give the connect steps for this host, and give the command to run again. Do not fill the gap with web search, web fetch, another data source or memory, and do not write a partial report. Give no view, score, ranking, target or trade on any stock, fund, portfolio or market. This stop overrides the section-by-section fallback in item 4 and §4, and any skill's own failure mode; those cover a session where some Parallax data did arrive. Work that needs no Parallax data, such as reading a saved view or a supplied file, continues.
 
 Most stock-review failures trace to one of two causes this pre-flight removes — missing convention/house-view files, and stale assumptions about the live connector contract. Resolving both before execution prevents sessions that burn the turn budget retrying calls the runtime cannot accept. This is the open-side complement to §0.3 (validation before reporting done).
 
@@ -408,7 +409,7 @@ Every workflow output must end with a disclaimer. Use the exact wording from the
 
 Every workflow output that contains AI-generated narrative, synthesis, or recommendations MUST render the following banner immediately above the §9.1 disclaimer (or immediately above the view-aware disclaimer when an active house view is loaded — see house-view/loader.md §5 rule 6). This applies whether or not a white-label client view is active, and whether or not a house view is loaded. The wording is a working banner pending counsel sign-off:
 
-> *AI-assisted output. Quantitative data — factor scores, financials, peer mappings, technicals, price series — is from Parallax's deterministic pipelines. Qualitative content — news synthesis, macro commentary, AI assessments, narrative framing, and recommendations — is LLM-generated, either by Parallax's MCP services (news, macro, assessment) or by the orchestrating model (narrative and recommendations). See the 'About This Report' footer for this output's branding and data-basis state. Verify any specific statement before acting.*
+> *AI-assisted output. Quantitative data — factor scores, financials, peer mappings, technicals, price series — is from Parallax's deterministic pipelines. Qualitative content — news synthesis, macro commentary, AI assessments, narrative framing, and conclusions — is LLM-generated, either by Parallax's MCP services (news, macro, assessment) or by the orchestrating model (narrative and conclusions). See the 'About This Report' footer for this output's branding and data-basis state. Verify any specific statement before acting.*
 
 <!-- Maintainer note: this is a working banner pending final review. It intentionally distinguishes deterministic quantitative pipelines from LLM-generated qualitative content and keeps the banner URL-free; do not add a methodology URL. -->
 
@@ -634,7 +635,7 @@ Gates fail closed (§4.0); display sections degrade (§4). The rows below apply 
 
 | Primitive absent | Rule |
 |---|---|
-| `discover-tools` | If the host pre-lists MCP tools, the list is the discovery result. If there is neither live discovery nor a pre-list, the Parallax connector is unavailable this session: apply §0.0 item 4 (stop for gates; mark display sections unavailable). Never fall back to names documented in this repository. |
+| `discover-tools` | If the host pre-lists MCP tools, the list is the discovery result. If there is neither live discovery nor a pre-list, the Parallax connector is unavailable this session: apply §0.0 item 5 (a workflow that needs Parallax data stops; work that needs none continues). Never fall back to names documented in this repository. |
 | `call-tool` (sequential-only host) | Issue fast-response calls first and async tools (§4 "Async tools") last, in the documented order. Never drop a call. |
 | `ask-operator` | Render the question and its choices in prose and stop. Within that turn the gate is NOT passed and nothing is persisted. An explicit operator answer in a later turn satisfies the gate; where the skill appends an audit row, record which form the answer took in that row's `notes` field per loader.md §6.2, and add no custom key. |
 | `run-shell` — render gate | Do not generate scaffold at all: begin the message at the documented Output Format start; keep every degraded-state note inline in its own section; add `Render gate: not applied (no shell)` to About This Report. Never delete already-generated text by hand — a hand strip is the drift the gate exists to remove (§10.1). |
