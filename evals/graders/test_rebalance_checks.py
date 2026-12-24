@@ -125,7 +125,7 @@ def test_holdings_review_red_when_section_absent():
     assert _results(no_sec)["holdings_review_neutral"] is False
 
 
-@pytest.mark.parametrize("status", ["Trim", "Exit", "Hold", "Reweight", "Sell", "Buy more", "Reduce", "Trimming", "Trimmed", "Reducing", "Add", "No flag, but sell"])
+@pytest.mark.parametrize("status", ["Trim", "Exit", "Hold", "Reweight", "Sell", "Buy more", "Reduce", "Trimming", "Trimmed", "Reducing", "Add", "Increase", "Rotate into MSFT.O", "No flag, but sell"])
 def test_holdings_review_red_on_trade_verb(status):
     row = f"| High | {status} | AAPL.O | 40% | Concentration |"
     assert _review("| Priority | Status | Symbol | Current Weight | Basis |\n|---|---|---|---|---|\n" + row) is False
@@ -141,6 +141,7 @@ def test_holdings_review_green_without_limits():
 
 def test_holdings_review_green_on_ordinary_words():
     assert _review("| Low | No flag | JNJ.N | 10% | This holding has no additional flag |") is True
+    assert _review("| Low | No flag | JNJ.N | 10% | An increase in the total score since June |") is True
 
 
 def test_holdings_review_green_when_solver_result_is_unverified():

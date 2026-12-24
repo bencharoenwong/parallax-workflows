@@ -1044,22 +1044,33 @@ def test_connect_steps_follow_the_distribution(tmp_path, monkeypatch, web_build)
 
     def steps(path):
         return [ln.strip() for ln in path.read_text(encoding="utf-8").splitlines()
-                if ln.strip().startswith("- claude.ai or the desktop app:")]
+                if ln.strip().startswith(("- Claude Code: run `/mcp`",
+                                          "- claude.ai or the desktop app:"))]
+
+    in_plugin = [
+        "- Claude Code: run `/mcp` and sign in to Parallax.",
+        "- claude.ai or the desktop app: open Customize → Plugins → Parallax → "
+        "Connectors, connect Parallax, then sign in."]
+    no_connector = [
+        "- Claude Code: run `/mcp` and sign in to Parallax. If Parallax is not "
+        "listed, first run `claude mcp add -s user --transport http parallax "
+        "https://mcp.chicago.global/api/mcp`.",
+        "- claude.ai or the desktop app: open Customize → Connectors, connect "
+        "`https://mcp.chicago.global/api/mcp`, then sign in."]
 
     for rel in ("_parallax/parallax-conventions.md",
                 "parallax-white-label-stock-report/SKILL.md",
                 "parallax-concierge/SKILL.md"):
-        assert steps(built / "skills" / rel) == [
-            "- claude.ai or the desktop app: open Customize → Plugins → Parallax → "
-            "Connectors, connect Parallax, then sign in."], rel
+        assert steps(built / "skills" / rel) == in_plugin, rel
+        assert steps(bb.SKILLS_DIR / rel) == no_connector, rel
+    for path in built.rglob("*.md"):
+        assert steps(path) in ([], in_plugin), path
 
     _, unzipped = web_build
     vendored = sorted(unzipped.rglob("_vendored/_parallax/parallax-conventions.md"))
     assert vendored
     for path in vendored:
-        assert steps(path) == [
-            "- claude.ai or the desktop app: open Customize → Connectors, connect "
-            "`https://mcp.chicago.global/api/mcp`, then sign in."], path
+        assert steps(path) == no_connector, path
 
 
 def test_plugin_version_is_a_date():

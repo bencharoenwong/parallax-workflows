@@ -549,7 +549,10 @@ def transform_concierge(text: str) -> str:
 
 _NEW_HERE = re.compile(r"(<!-- new-here:begin -->\n).*?(<!-- new-here:end -->)", re.S)
 
-_CONNECT_CLAUDE_CODE = "- Claude Code: run `/mcp` and sign in to Parallax."
+_CONNECT_CLAUDE_CODE_PLUGIN = "- Claude Code: run `/mcp` and sign in to Parallax."
+_CONNECT_CLAUDE_CODE = (
+    f"{_CONNECT_CLAUDE_CODE_PLUGIN} If Parallax is not listed, first run "
+    f"`claude mcp add -s user --transport http parallax {PARALLAX_MCP_URL}`.")
 _CONNECT_OTHER = f"- Other apps: add `{PARALLAX_MCP_URL}` as a connector and sign in."
 _CONNECT_CLAUDE_AI = (f"- claude.ai or the desktop app: open Customize → Connectors, connect "
                       f"`{PARALLAX_MCP_URL}`, then sign in.")
@@ -559,7 +562,7 @@ _CONNECT_CLAUDE_AI_PLUGIN = (
 _CONNECT_STEPS = "\n".join((_CONNECT_CLAUDE_CODE, _CONNECT_CLAUDE_AI, _CONNECT_OTHER))
 _CONNECT = {
     "plugin": "\n".join((
-        _CONNECT_CLAUDE_CODE, _CONNECT_CLAUDE_AI_PLUGIN, _CONNECT_OTHER)),
+        _CONNECT_CLAUDE_CODE_PLUGIN, _CONNECT_CLAUDE_AI_PLUGIN, _CONNECT_OTHER)),
     "zip": _CONNECT_STEPS,
     "repo": _CONNECT_STEPS,
 }
@@ -1468,10 +1471,11 @@ def build_plugin() -> None:
         for rel in ("_parallax/parallax-conventions.md",
                     "parallax-white-label-stock-report/SKILL.md"):
             doc = skills_root / rel
-            doc.write_text(
-                _swap(doc.read_text(encoding="utf-8"), _CONNECT_CLAUDE_AI,
-                      _CONNECT_CLAUDE_AI_PLUGIN, f"{rel} plugin connect step"),
-                encoding="utf-8")
+            text = doc.read_text(encoding="utf-8")
+            for old, new in ((_CONNECT_CLAUDE_CODE, _CONNECT_CLAUDE_CODE_PLUGIN),
+                             (_CONNECT_CLAUDE_AI, _CONNECT_CLAUDE_AI_PLUGIN)):
+                text = _swap(text, old, new, f"{rel} plugin connect step")
+            doc.write_text(text, encoding="utf-8")
 
         concierge = skills_root / "parallax-concierge" / "SKILL.md"
         if concierge.is_file():

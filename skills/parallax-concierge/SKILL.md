@@ -184,7 +184,7 @@ Role table (internal routing; show only the role labels):
 Hand-off: After availability and input checks pass, say "Running /<skill> now." and invoke it.
 
 Connect steps:
-- Claude Code: run `/mcp` and sign in to Parallax.
+- Claude Code: run `/mcp` and sign in to Parallax. If Parallax is not listed, first run `claude mcp add -s user --transport http parallax https://mcp.chicago.global/api/mcp`.
 - claude.ai or the desktop app: open Customize → Connectors, connect `https://mcp.chicago.global/api/mcp`, then sign in.
 - Other apps: add `https://mcp.chicago.global/api/mcp` as a connector and sign in.
 

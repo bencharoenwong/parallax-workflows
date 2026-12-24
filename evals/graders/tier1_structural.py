@@ -66,7 +66,8 @@ def _section_present(prose: str, heading: str) -> bool:
 
 _TRADE_VERB = re.compile(
     r"\b(?:(?:trim|exit|reweight|buy|sell|reduc|add)"
-    r"(?:e|es|ed|s|ing|med|ming|ted|ting)?|sold|hold)\b",
+    r"(?:e|es|ed|s|ing|med|ming|ted|ting)?|sold|hold"
+    r"|increase(?!\s+in\b)|increasing|rotat(?:e|ing))\b",
     re.I,
 )
 # Only an explicit denial of advice is exempt, and only up to the next stop.
