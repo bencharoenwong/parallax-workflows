@@ -1,6 +1,6 @@
 ---
 name: parallax-stock-review
-description: "Quick stock evaluation: company overview, Parallax factor scores, financial health, score trends, macro context, dividends, news, and analyst outlook. Plain language output. Accepts plain ticker (AAPL) or RIC (AAPL.O). NOT for portfolio analysis (use /parallax-morning-brief), not for full due diligence (use /parallax-due-diligence), not for a position deep dive with AI assessment (use /parallax-deep-dive), not for peer-set comparison (use /parallax-peer-comparison), not for methodology-only questions (use /parallax-score-explainer), not for backtesting."
+description: "Use when asked whether to buy, sell or hold a stock, or how much: gives pros and cons, never a recommendation. Quick stock evaluation: company overview, Parallax factor scores, financial health, score trends, macro context, dividends, news, and analyst outlook. Plain language output. Accepts plain ticker (AAPL) or RIC (AAPL.O). NOT for portfolio analysis (use /parallax-morning-brief), not for full due diligence (use /parallax-due-diligence), not for a position deep dive with AI assessment (use /parallax-deep-dive), not for peer-set comparison (use /parallax-peer-comparison), not for methodology-only questions (use /parallax-score-explainer), not for backtesting."
 ---
 
 <!-- white-label: integration-pattern.md -->
