@@ -60,6 +60,8 @@ def test_no_parallax_data_stops_the_workflow(skill_root: str) -> None:
     assert "Give no view" in rule
     assert "any skill's own failure mode" in rule
     assert "needs no Parallax data" in rule
+    # A run once stopped on "writing up how to reconnect" and gave no steps.
+    assert "all in that same final message" in rule
 
     # The host table must send a missing connector to the stop rule.
     fail_open = text.split("### §14.3 Fail-open rules", 1)[1]
@@ -75,6 +77,15 @@ def test_skills_outside_the_shared_preflight_carry_the_stop(skill_root: str) -> 
         assert any(
             "stop" in ln and "from web search, other sources or memory" in ln for ln in lines
         ), name
+
+
+@pytest.mark.parametrize("skill_root", SKILL_ROOTS)
+def test_stock_review_stop_covers_failed_sign_in(skill_root: str) -> None:
+    text = _read(f"{skill_root}/parallax-stock-review/SKILL.md")
+    rule = next(ln for ln in text.splitlines() if "no review.**" in ln)
+    assert "every data call fails on sign-in or connection" in rule
+    assert "§0.0 item 5" in rule
+    assert "same final message" in rule
 
 
 @pytest.mark.parametrize("skill_root", SKILL_ROOTS)
