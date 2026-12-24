@@ -4,6 +4,13 @@ All notable changes to `parallax-workflows`. Dates in YYYY-MM-DD.
 
 > This file is the **shipping summary**: what landed and when.
 
+## Unreleased
+
+### Changed
+
+- `/parallax-should-i-buy` is now `/parallax-stock-review`. The new name describes the output: a review with pros and cons, and no recommendation. The report, its cost and its arguments are unchanged. The old command still works and runs the new workflow; the plugin and full clone ship it, and the claude.ai upload package ships only the new name. New audit entries record `parallax-stock-review` in the `skill` field; earlier entries keep the old value. After updating a clone, run `./install.sh` again. In a customized copy of the old skill, change `--skill should-i-buy` to `--skill stock-review` in the render-gate command; the gate no longer recognizes the old key and returns the draft unchanged with a warning.
+- `/parallax-stock-review` states two rules explicitly: it never tells the user to buy, hold, sell or size a position, and it stops when Parallax is not connected instead of answering from web search or memory. Its description now also names questions about whether to buy, sell or hold a stock, which helps the host select it for them.
+
 ## 2026.11.2
 
 ### Entity attribution

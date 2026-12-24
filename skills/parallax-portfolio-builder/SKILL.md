@@ -1,6 +1,6 @@
 ---
 name: parallax-portfolio-builder
-description: "Build a portfolio from a natural language investment thesis. Constructs universe, scores, checks redundancy, and outputs allocation-ready list via Parallax MCP tools. Supports `--augment-silent` mode to fill active house view gaps from Parallax data for the current portfolio (saved view never mutates). Trigger for that mode: 'fill house view gaps from Parallax data for this portfolio'. NOT for analyzing existing portfolios (use /parallax-client-review), not for screening without allocation (use /parallax-thematic-screen), not for rebalancing an existing portfolio (use /parallax-rebalance), not for single stocks (use /parallax-should-i-buy)."
+description: "Build a portfolio from a natural language investment thesis. Constructs universe, scores, checks redundancy, and outputs allocation-ready list via Parallax MCP tools. Supports `--augment-silent` mode to fill active house view gaps from Parallax data for the current portfolio (saved view never mutates). Trigger for that mode: 'fill house view gaps from Parallax data for this portfolio'. NOT for analyzing existing portfolios (use /parallax-client-review), not for screening without allocation (use /parallax-thematic-screen), not for rebalancing an existing portfolio (use /parallax-rebalance), not for single stocks (use /parallax-stock-review)."
 ---
 
 <!-- white-label: integration-pattern.md -->
@@ -11,7 +11,7 @@ description: "Build a portfolio from a natural language investment thesis. Const
 
 - Analyzing existing portfolio → use /parallax-client-review
 - Screening without allocation → use /parallax-thematic-screen
-- Single stock analysis → use /parallax-should-i-buy
+- Single stock analysis → use /parallax-stock-review
 - Rebalancing existing portfolio → use /parallax-rebalance
 
 ## Gotchas

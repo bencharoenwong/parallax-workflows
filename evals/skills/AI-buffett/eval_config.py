@@ -1,6 +1,6 @@
 """Eval spec for /parallax-ai-buffett.
 
-AI-buffett's output contract differs from should-i-buy (plain-line labels not
+AI-buffett's output contract differs from stock-review (plain-line labels not
 headings; "not financial advice"; "AI-inferred"; arrow trends), so it declares
 its own required sections and adds skill-specific checks: verdict_present,
 citation_present, no_impersonation, disclaimer_verbatim (Tier-1) and

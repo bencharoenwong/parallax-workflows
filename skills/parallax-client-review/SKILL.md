@@ -1,6 +1,6 @@
 ---
 name: parallax-client-review
-description: "RIA/wealth advisor client portfolio review: full analysis, redundancy, health flags, macro context, per-holding drill-down, prioritized recommendations, and AI assessment via Parallax MCP tools. Holdings as [{symbol, weight}]; optional policy= for SAA/TAA drift diagnostics. NOT for fund manager briefs (use /parallax-morning-brief), not for quick stock checks (use /parallax-should-i-buy), not for retail health checks (use /parallax-portfolio-checkup), not for trade recommendations with target weights (use /parallax-rebalance), not for drawdown attribution (use /parallax-explain-portfolio)."
+description: "RIA/wealth advisor client portfolio review: full analysis, redundancy, health flags, macro context, per-holding drill-down, prioritized recommendations, and AI assessment via Parallax MCP tools. Holdings as [{symbol, weight}]; optional policy= for SAA/TAA drift diagnostics. NOT for fund manager briefs (use /parallax-morning-brief), not for quick stock checks (use /parallax-stock-review), not for retail health checks (use /parallax-portfolio-checkup), not for trade recommendations with target weights (use /parallax-rebalance), not for drawdown attribution (use /parallax-explain-portfolio)."
 ---
 
 <!-- white-label: integration-pattern.md -->
@@ -10,7 +10,7 @@ description: "RIA/wealth advisor client portfolio review: full analysis, redunda
 ## When not to use
 
 - Fund manager morning brief → use /parallax-morning-brief
-- Single stock analysis → use /parallax-should-i-buy
+- Single stock analysis → use /parallax-stock-review
 - Retail investor health check → use /parallax-portfolio-checkup
 - Trade recommendations with target weights → use /parallax-rebalance
 - "Why am I down?" attribution → use /parallax-explain-portfolio

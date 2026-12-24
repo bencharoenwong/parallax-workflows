@@ -11,7 +11,7 @@ is no view to cross-check, and its absence is not a caveat.
 
 ## The no-write variance from loader.md §7 (deliberate, documented)
 
-`loader.md` §7 says single-stock read-only consumers (`should-i-buy`, `deep-dive`) MUST (1) load and
+`loader.md` §7 says single-stock read-only consumers (`stock-review`, `deep-dive`) MUST (1) load and
 validate per §2, (2) check conflicts, (3) surface a flag, and (4) **append a `consume` audit entry
 per §6**. This skill performs (1)–(3) but **deliberately omits (4)**.
 

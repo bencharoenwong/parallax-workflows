@@ -42,7 +42,7 @@ _RESULT_RE = re.compile(r'"type":\s*"result"')
 
 # Connector state is read from the init event's `mcp_servers` entries, never by
 # scanning the transcript for the word "parallax": the rollout prompt is the
-# skill command itself (`/parallax-should-i-buy AAPL`, echoed back as a user
+# skill command itself (`/parallax-stock-review AAPL`, echoed back as a user
 # event) and every tool name is `mcp__claude_ai_Parallax__*`, so that word is
 # present in EVERY captured stream — including one where the connector failed to
 # load. A whole-stream substring test therefore never fires when it matters.

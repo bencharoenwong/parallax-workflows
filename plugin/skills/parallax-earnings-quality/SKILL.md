@@ -1,6 +1,6 @@
 ---
 name: parallax-earnings-quality
-description: "Forensic earnings quality analysis: revenue recognition patterns, accruals, quality sub-scores, manipulation risk, and hidden risk detection via Parallax MCP tools. Symbol in RIC format. NOT for general stock analysis (use /parallax-deep-dive), not for full due diligence (use /parallax-due-diligence), not for a quick stock check (use /parallax-should-i-buy), not for credit-risk scoring (use /parallax-credit-lens)."
+description: "Forensic earnings quality analysis: revenue recognition patterns, accruals, quality sub-scores, manipulation risk, and hidden risk detection via Parallax MCP tools. Symbol in RIC format. NOT for general stock analysis (use /parallax-deep-dive), not for full due diligence (use /parallax-due-diligence), not for a quick stock check (use /parallax-stock-review), not for credit-risk scoring (use /parallax-credit-lens)."
 ---
 
 <!-- white-label: integration-pattern.md -->
@@ -11,7 +11,7 @@ description: "Forensic earnings quality analysis: revenue recognition patterns, 
 
 - General stock analysis → use /parallax-deep-dive
 - Full due diligence → use /parallax-due-diligence
-- Quick stock check → use /parallax-should-i-buy
+- Quick stock check → use /parallax-stock-review
 - Credit / solvency scoring → use /parallax-credit-lens
 
 ## Gotchas

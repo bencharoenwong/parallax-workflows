@@ -11,7 +11,7 @@ description: "Portfolio rebalancing with health flags and macro context: analyze
 
 - Building a new portfolio from scratch → use /parallax-portfolio-builder
 - Diagnostic review without trade recommendations → use /parallax-client-review
-- Single stock analysis → use /parallax-should-i-buy
+- Single stock analysis → use /parallax-stock-review
 
 ## Gotchas
 

@@ -23,7 +23,7 @@ _TASK_RE = re.compile(r"baseline_(.+?)_r\d+_")
 
 
 def main(stream: str, out: str, model: str = "claude-opus-4-8",
-         skill: str = "should-i-buy") -> int:
+         skill: str = "stock-review") -> int:
     t = load_transcript(stream)
     verdicts = grade_tier2(t, model, criteria=load_spec(skill).tier2_criteria)
     scored = [v for v in verdicts if v["pass"] is not None]

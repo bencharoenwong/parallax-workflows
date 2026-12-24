@@ -1,6 +1,6 @@
 ---
 name: parallax-event-review
-description: "Event-triggered portfolio review: after a headline or market event that has already happened (an AI selloff, a rate shock, tariff news), show how a named portfolio did over the event window, where its exposure to the event sits, including look-through into fund holdings, and its factor profile, then frame neutral review questions and options to discuss. Static-weight illustration from one field-limited portfolio analysis; low credit cost, suited to running across many client books. Triggers: 'event review', 'how did this book do in the selloff', 'after the headline, review the portfolio', 'post-event client note', 'event look-through'. NOT for a hypothetical or forward scenario (use parallax-scenario-analysis), a 'why am I down' question with no named event (use parallax-explain-portfolio), a scheduled client meeting review (use parallax-client-review), or a single stock (use parallax-should-i-buy)."
+description: "Event-triggered portfolio review: after a headline or market event that has already happened (an AI selloff, a rate shock, tariff news), show how a named portfolio did over the event window, where its exposure to the event sits, including look-through into fund holdings, and its factor profile, then frame neutral review questions and options to discuss. Static-weight illustration from one field-limited portfolio analysis; low credit cost, suited to running across many client books. Triggers: 'event review', 'how did this book do in the selloff', 'after the headline, review the portfolio', 'post-event client note', 'event look-through'. NOT for a hypothetical or forward scenario (use parallax-scenario-analysis), a 'why am I down' question with no named event (use parallax-explain-portfolio), a scheduled client meeting review (use parallax-client-review), or a single stock (use parallax-stock-review)."
 ---
 
 <!-- white-label: integration-pattern.md -->
@@ -13,7 +13,7 @@ description: "Event-triggered portfolio review: after a headline or market event
 - "Why am I down?" with no named event, or a full driver analysis with news → use /parallax-explain-portfolio
 - Scheduled client meeting prep → use /parallax-client-review
 - Proactive health check with no trigger → use /parallax-portfolio-checkup
-- Single stock analysis → use /parallax-should-i-buy
+- Single stock analysis → use /parallax-stock-review
 
 ## Gotchas
 

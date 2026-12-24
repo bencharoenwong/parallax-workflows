@@ -47,7 +47,7 @@ def test_starts_for_promotes_next_shipped_with_its_input():
 def test_validation_rejects_bad_starts(bad):
     # A fresh parse each time: the cached manifest is never mutated.
     data = json.loads(sm.MANIFEST_PATH.read_text(encoding="utf-8"))
-    row = data["skills"]["parallax-should-i-buy"]
+    row = data["skills"]["parallax-stock-review"]
     if "roles_extra" in bad:
         row["starts"]["ghost"] = {"rank": 1, "input": "ticker"}
     if "rank" in bad:

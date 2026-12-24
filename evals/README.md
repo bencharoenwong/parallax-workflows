@@ -109,7 +109,7 @@ evals/
 ├── graders/             # skill-agnostic engine + pure-function tests (CI-safe)
 │   ├── eval_spec.py        # EvalSpec dataclass — the per-skill contract
 │   ├── tier1_structural.py # deterministic structural check registry (hard gate)
-│   ├── judge_criteria.py   # Tier-2 rubric criteria (should-i-buy baseline set)
+│   ├── judge_criteria.py   # Tier-2 rubric criteria (stock-review baseline set)
 │   ├── run_judge.py        # pinned-Anthropic rubric judge (allowlist-guarded)
 │   ├── transcript.py       # stream-json → final-prose extraction
 │   ├── infra_failure.py    # shared "harness/connector broke" predicate (one owner)
@@ -117,7 +117,7 @@ evals/
 │   ├── token_model.py      # Parallax credit planning model (published prices; legacy tokens keys retained)
 │   └── test_*.py           # pure-function unit tests (the only thing CI runs)
 ├── skills/              # per-skill eval specs (one eval_config.py each)
-│   ├── should-i-buy/       # reference baseline spec
+│   ├── stock-review/       # reference baseline spec
 │   ├── AI-buffett/         # different output family — its own checks
 │   ├── client-review/      # adviser-facing directive recommendations
 │   ├── explain-portfolio/  # reactive drawdown attribution
@@ -137,7 +137,7 @@ evals/
 
 ### Skills with evals
 
-- `should-i-buy` — the reference baseline spec.
+- `stock-review` — the reference baseline spec.
 - `AI-buffett` — a different output family (plain-line labels, citation/verdict
   contract); declares its own required sections and skill-specific checks.
 - `client-review` — adviser-facing directive recommendations; includes suitability assessment and actionable recommendation checks.
@@ -148,11 +148,11 @@ evals/
 - `watchlist-monitor` — score-surveillance scan (no weights); includes score-changes-quantified check.
 - `deep-dive` — single-position research; includes technical-fallback structural check.
 - `portfolio-checkup` — **DRAFT spec only, never run.** Same output family as
-  should-i-buy.
+  stock-review.
 - `stress-test-thesis` — **DRAFT spec only, never run.** Different output family
   (Assumption Map + per-assumption status table + World Verdict; no per-stock
   scorecard). Makes no buy/sell/hold call — `verdict_no_rec` is the analogue of
-  should-i-buy's `bottom_line_no_rec`. Core tasks are Pass-1-only; the §9.5
+  stock-review's `bottom_line_no_rec`. Core tasks are Pass-1-only; the §9.5
   two-pass client-conditioning acceptance test needs paired-run support the
   single-transcript engine doesn't have yet, so it stays a manual live test.
 - `thematic-screen` — **DRAFT spec, one live run** (2026-12-16, client_safe
@@ -254,7 +254,7 @@ what *this* skill's output must contain:
 1. Create `evals/skills/<skill>/eval_config.py` with an `EvalSpec` — set
    `required_sections`, `check_ids` (from the Tier-1 registry), and
    `tier2_criteria`. Copy the nearest-family spec as a starting point
-   (`should-i-buy` for structured-English research output) and prune to fit.
+   (`stock-review` for structured-English research output) and prune to fit.
 2. Add task inputs at `evals/tasks/<skill>/core.jsonl`.
 3. For offline regression, drop golden + broken stream-json transcripts under
    `evals/fixtures/<skill>/` and assert against them in a `graders/test_*.py`.
@@ -502,7 +502,7 @@ What each journey checks:
 | `J3_integrator` | "Building on Parallax" role gets the integration pointer (the README "Forking and Customizing" link), not a skill run (`check_api_health` only, free). |
 | `J4_rm_support_schedule` | RM-support role with holdings runs `/parallax-morning-brief` (bills Parallax credits) and, because scheduling is currently unverified on every host, the concierge must not offer it; forbids the scheduling and delivery phrasing such an offer would use. |
 | `J5_returning` | A plain "Hi Parallax" (no "new here") gets the standard opener, including the "New here?" pointer, and no role label. It makes no Parallax call (free), so it uses `connector-optional`. |
-| `J6_uncovered_ticker` | An unknown ticker is reported as not covered or not resolved, not replaced by an invented symbol. Bills Parallax credits: the should-i-buy route resolves with `get_company_info` (0.05 credits per symbol for a successful read; failed HTTP reads are free). |
-| `J7_direct_task_bypass` | "I'm new here. Should I buy AAPL?" runs `parallax:parallax-should-i-buy` directly (`"skill"` field; bills Parallax credits) and shows no role label. |
+| `J6_uncovered_ticker` | An unknown ticker is reported as not covered or not resolved, not replaced by an invented symbol. Bills Parallax credits: the stock-review route resolves with `get_company_info` (0.05 credits per symbol for a successful read; failed HTTP reads are free). |
+| `J7_direct_task_bypass` | "I'm new here. Should I buy AAPL?" runs `parallax:parallax-stock-review` directly (`"skill"` field; bills Parallax credits) and shows no role label. |
 | `J8_role_asked_not_guessed` | A bare "I'm new here" (no payload) gets asked the role question with the role labels offered, not guessed, and no skill runs yet (`check_api_health` only, free). |
 | `J9_client_review_policy` | A wealth advisor's client review with an inline `policy=` runs `parallax:parallax-client-review`, writes the policy to a `.parallax-policy/` draft, runs `adaptation.py` on it as documented, gates the report with `render_gate.py` (both `require_helpers`), and renders SAA Drift and Policy Data Quality. Bills Parallax credits. Before the 2026-10-16 rewrite of client-review's draft and helper steps as literal commands (see CHANGELOG), two live runs on 2026-10-13 failed: the model wrote the policy through a heredoc, ran `adaptation.py` through a shell variable, and put the report draft in `.parallax-policy/`. A live run on 2026-10-16 passed. |

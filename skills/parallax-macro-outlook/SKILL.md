@@ -11,7 +11,7 @@ description: "Full macro regime analysis with optional equity screening: country
 
 - Country/region equity discovery ("what should I buy in [country]?") → use /parallax-country-deep-dive — that skill answers the allocation question with a view-tilted ranking; this skill answers the regime question, and its optional equity census is deliberately untilted
 - Portfolio morning brief → use /parallax-morning-brief
-- Single stock analysis → use /parallax-deep-dive or /parallax-should-i-buy
+- Single stock analysis → use /parallax-deep-dive or /parallax-stock-review
 - Thematic screening across all markets → use /parallax-thematic-screen
 - Reacting to a specific news event → use /parallax-scenario-analysis
 - Regime-driven directional trade ideas for a specific ticker → use /parallax-ai-soros

@@ -44,7 +44,7 @@ _LOADER_MD: Path = _REPO_ROOT / "skills" / "_parallax" / "house-view" / "loader.
 _HIGH_CHURN_SKILLS: tuple[str, ...] = (
     "parallax-morning-brief",
     "parallax-portfolio-builder",
-    "parallax-should-i-buy",
+    "parallax-stock-review",
     "parallax-deep-dive",
     "parallax-client-review",
     "parallax-rebalance",

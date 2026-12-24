@@ -10,7 +10,7 @@ description: "Pressure-tests a written investment thesis: decomposes it into fal
 - Reacting to a specific news event or market shock against a portfolio → use /parallax-scenario-analysis (that skill also answers to "stress test"/"stress book" vocabulary for event-driven exposure — this skill tests the *reasoning* behind a stated argument)
 - Stress-testing the active house view for internal contradictions → use /parallax-stress-house-view
 - Portfolio health check with no accompanying investment argument → use /parallax-portfolio-checkup (book mode here aggregates *arguments*, one stated thesis per position)
-- Single-stock deep dive with no stated thesis → use /parallax-deep-dive or /parallax-should-i-buy
+- Single-stock deep dive with no stated thesis → use /parallax-deep-dive or /parallax-stock-review
 - A formal suitability or compliance determination → not offered by this or any skill in this repo; Pass 2 is heuristic risk observation, and a qualified professional must make the actual determination
 
 ## Gotchas

@@ -172,16 +172,16 @@ def _live_manifest() -> dict:
 
 
 @pytest.mark.parametrize("mutate, message", [
-    (lambda d: d["skills"]["parallax-should-i-buy"].__setitem__("starts", ["rm"]), "starts must be an object"),
-    (lambda d: d["skills"]["parallax-should-i-buy"]["starts"].__setitem__("rm", 1), "start must be an object"),
+    (lambda d: d["skills"]["parallax-stock-review"].__setitem__("starts", ["rm"]), "starts must be an object"),
+    (lambda d: d["skills"]["parallax-stock-review"]["starts"].__setitem__("rm", 1), "start must be an object"),
     (lambda d: d["roles"][0].pop("label"), "non-empty label"),
     (lambda d: d["roles"][0].__setitem__("description", " "), "non-empty description"),
     (lambda d: d["roles"].__setitem__(0, "fund-manager"), "list of objects"),
-    (lambda d: d["skills"]["parallax-should-i-buy"]["starts"]["individual-investor"].__setitem__("rank", True), "positive integer"),
+    (lambda d: d["skills"]["parallax-stock-review"]["starts"]["individual-investor"].__setitem__("rank", True), "positive integer"),
     (lambda d: d["roles"].reverse(), "roles must be exactly"),
     (lambda d: d["roles"].pop(), "roles must be exactly"),
     (lambda d: [row.get("starts", {}).pop("rm", None) for row in d["skills"].values()], "roles without a start"),
-    (lambda d: d["skills"]["parallax-should-i-buy"]["starts"].__setitem__("integrator", {"rank": 9, "input": "ticker"}), "integrator has no starts"),
+    (lambda d: d["skills"]["parallax-stock-review"]["starts"].__setitem__("integrator", {"rank": 9, "input": "ticker"}), "integrator has no starts"),
     (lambda d: d["skills"]["parallax-ai-buffett"].__setitem__("starts", {"rm": {"rank": 9, "input": "ticker"}}), "cannot be a start"),
 ], ids=["starts-list", "entry-int", "role-no-label", "role-blank-description", "role-not-object",
         "rank-bool", "roles-reordered", "role-missing", "role-without-start", "integrator-start", "ai-profile-start"])

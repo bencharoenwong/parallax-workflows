@@ -5,7 +5,7 @@ any live model calls. Tier-2 (judge) is intentionally excluded here — it costs
 Anthropic calls; run baseline/run_baseline.sh for the full Tier-1+Tier-2 report.
 
 Usage:
-  python3 baseline/score_existing.py results/should-i-buy_baseline_*.stream.json
+  python3 baseline/score_existing.py results/stock-review_baseline_*.stream.json
 Task label is parsed from the filename segment after 'baseline_' up to '_r<N>'.
 """
 from __future__ import annotations
@@ -28,7 +28,7 @@ def _task_of(path: str) -> str:
     return m.group(1) if m else Path(path).stem
 
 
-def main(paths: list[str], skill: str = "should-i-buy") -> int:
+def main(paths: list[str], skill: str = "stock-review") -> int:
     spec = load_spec(skill)
     runs = []
     per_check_fail: dict[str, int] = {n: 0 for n in CHECK_NAMES}
@@ -57,7 +57,7 @@ def main(paths: list[str], skill: str = "should-i-buy") -> int:
 
 if __name__ == "__main__":
     argv = sys.argv[1:]
-    skill = "should-i-buy"
+    skill = "stock-review"
     if "--skill" in argv:
         i = argv.index("--skill")
         skill = argv[i + 1]

@@ -1,4 +1,4 @@
-"""Eval spec for /parallax-should-i-buy — the reference baseline.
+"""Eval spec for /parallax-stock-review — the reference baseline.
 
 Values lifted verbatim from the pre-refactor tier1_structural.py so the checks
 are unchanged after generalization.
@@ -15,9 +15,9 @@ from judge_criteria import CRITERIA  # noqa: E402
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 
 SPEC = EvalSpec(
-    name="should-i-buy",
-    command="/parallax-should-i-buy",
-    skill_md_path=_REPO_ROOT / "skills" / "parallax-should-i-buy" / "SKILL.md",
+    name="stock-review",
+    command="/parallax-stock-review",
+    skill_md_path=_REPO_ROOT / "skills" / "parallax-stock-review" / "SKILL.md",
     # "The Company" deliberately NOT required: the live skill folds company
     # identity into the title rather than a standalone section.
     required_sections=[
@@ -35,6 +35,6 @@ SPEC = EvalSpec(
         "disclaimer_present_correct", "bottom_line_no_rec", "orchestrator_length",
     ],
     tier2_criteria=CRITERIA,
-    tasks_path="evals/tasks/should-i-buy/core.jsonl",
+    tasks_path="evals/tasks/stock-review/core.jsonl",
     orchestrator_max_lines=250,
 )

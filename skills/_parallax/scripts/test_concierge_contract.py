@@ -169,9 +169,9 @@ def test_render_new_here_lists_each_role_once_with_its_first_run():
 
 def test_filter_concierge_drops_a_bullet_with_its_continuation_line():
     text = ("- Desk phrasing →\n    `/parallax-desk-call-list`, then nudges\n"
-            "- Single ticker → `/parallax-should-i-buy`\n")
-    out = bb.filter_concierge(text, {"parallax-should-i-buy"})
-    assert "desk" not in out.lower() and "/parallax-should-i-buy" in out
+            "- Single ticker → `/parallax-stock-review`\n")
+    out = bb.filter_concierge(text, {"parallax-stock-review"})
+    assert "desk" not in out.lower() and "/parallax-stock-review" in out
 
 
 def test_filter_concierge_fails_on_an_unshipped_name_in_prose():
@@ -183,16 +183,16 @@ def test_filter_concierge_raises_on_a_bullet_mixing_shipped_and_unshipped():
     """Silently dropping a bullet or row that names BOTH
     a shipped and an unshipped skill would take the shipped route down with
     it. Must raise so the author splits the line instead."""
-    text = ("- Single ticker → `/parallax-should-i-buy`, then offer "
+    text = ("- Single ticker → `/parallax-stock-review`, then offer "
             "`/parallax-desk-call-list`\n")
     with pytest.raises(bb.BuildError):
-        bb.filter_concierge(text, {"parallax-should-i-buy"})
+        bb.filter_concierge(text, {"parallax-stock-review"})
 
 
 def test_filter_concierge_raises_on_a_table_row_mixing_shipped_and_unshipped():
-    text = "| Both | `/parallax-should-i-buy` or `/parallax-desk-call-list` |\n"
+    text = "| Both | `/parallax-stock-review` or `/parallax-desk-call-list` |\n"
     with pytest.raises(bb.BuildError):
-        bb.filter_concierge(text, {"parallax-should-i-buy"})
+        bb.filter_concierge(text, {"parallax-stock-review"})
 
 
 def test_fill_new_here_is_idempotent_and_needs_both_markers():
@@ -257,11 +257,11 @@ def test_filter_concierge_raises_on_a_table_left_with_no_body_rows():
 
 def test_filter_concierge_keeps_a_table_with_a_kept_body_row():
     text = ("| If they say… | Run |\n|---|---|\n"
-            "| Quick | `/parallax-should-i-buy` |\n"
+            "| Quick | `/parallax-stock-review` |\n"
             "| Desk | `/parallax-desk-call-list` |\n\nNext line.\n")
-    out = bb.filter_concierge(text, {"parallax-should-i-buy"})
+    out = bb.filter_concierge(text, {"parallax-stock-review"})
     assert out == ("| If they say… | Run |\n|---|---|\n"
-                   "| Quick | `/parallax-should-i-buy` |\n\nNext line.\n")
+                   "| Quick | `/parallax-stock-review` |\n\nNext line.\n")
 
 
 def test_filter_concierge_drops_child_bullets_with_their_dropped_parent():
@@ -274,9 +274,9 @@ def test_filter_concierge_drops_child_bullets_with_their_dropped_parent():
 
 def test_filter_concierge_raises_when_a_dropped_parent_takes_a_shipped_child():
     text = ("- Desk phrasing → `/parallax-desk-call-list`\n"
-            "  - single name → `/parallax-should-i-buy`\n")
+            "  - single name → `/parallax-stock-review`\n")
     with pytest.raises(bb.BuildError, match="in one item"):
-        bb.filter_concierge(text, {"parallax-should-i-buy"})
+        bb.filter_concierge(text, {"parallax-stock-review"})
 
 
 def test_filter_concierge_raises_on_a_label_left_without_routes():
@@ -290,22 +290,22 @@ def test_filter_concierge_raises_on_a_label_left_without_routes():
 def test_filter_concierge_kept_parent_keeps_its_kept_children():
     text = ("- **Shortcut.** Priority order:\n"
             "  - Single ticker →\n"
-            "    `/parallax-should-i-buy`, then nudges\n"
+            "    `/parallax-stock-review`, then nudges\n"
             "  - Desk phrasing → `/parallax-desk-call-list`\n"
             "  - Holdings → `/parallax-portfolio-checkup`\n"
             "- **Next rule** stays.\n")
-    out = bb.filter_concierge(text, {"parallax-should-i-buy", "parallax-portfolio-checkup"})
+    out = bb.filter_concierge(text, {"parallax-stock-review", "parallax-portfolio-checkup"})
     assert out == ("- **Shortcut.** Priority order:\n"
                    "  - Single ticker →\n"
-                   "    `/parallax-should-i-buy`, then nudges\n"
+                   "    `/parallax-stock-review`, then nudges\n"
                    "  - Holdings → `/parallax-portfolio-checkup`\n"
                    "- **Next rule** stays.\n")
 
 
 def test_filter_concierge_mixing_error_says_in_one_item():
-    text = "- `/parallax-should-i-buy` or `/parallax-desk-call-list`\n"
+    text = "- `/parallax-stock-review` or `/parallax-desk-call-list`\n"
     with pytest.raises(bb.BuildError, match="in one item"):
-        bb.filter_concierge(text, {"parallax-should-i-buy"})
+        bb.filter_concierge(text, {"parallax-stock-review"})
 
 
 # fail closed on prose and short names.
@@ -320,7 +320,7 @@ def test_filter_concierge_mixing_error_says_in_one_item():
 ])
 def test_filter_concierge_fails_on_unshipped_names_in_prose(prose):
     with pytest.raises(bb.BuildError):
-        bb.filter_concierge(prose, {"parallax-should-i-buy"})
+        bb.filter_concierge(prose, {"parallax-stock-review"})
 
 
 @pytest.mark.parametrize("prose", [

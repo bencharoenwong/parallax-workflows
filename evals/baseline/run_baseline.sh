@@ -14,7 +14,7 @@ set -euo pipefail
 N=3
 MODEL="claude-opus-4-8"
 DRY_RUN=0
-SKILL="should-i-buy"
+SKILL="stock-review"
 MAX_ROLLOUTS=20   # hard cap — refuse to exceed without editing this file
 
 while [ $# -gt 0 ]; do

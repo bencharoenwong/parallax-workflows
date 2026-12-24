@@ -45,7 +45,7 @@ holdings and currency fields.
 
 ## 0.0 Pre-flight (before any data gathering)
 
-Run this once at the top of any should-i-buy / two-lens / house-view / portfolio workflow, **before the first data call** — not as a mid-run recovery:
+Run this once at the top of any stock-review / two-lens / house-view / portfolio workflow, **before the first data call** — not as a mid-run recovery:
 
 0. **Read files, do not shell them.** Read every convention, reference and house-view file with `load-reference` (the Read tool on Claude Code), never `cd`, `cat`, `sed` or `grep` in the shell. Run each documented command exactly as written, one per `run-shell` call, with no `cd`, `;` or `&&` chain, or `echo $?` added; `run-shell` already reports the exit code.
 1. **Resolve paths.** Resolve every `_parallax/...` conventions and house-view path to the canonical `parallax-workflows` copy (see `_parallax/skill-structure-conventions.md` → "Canonical source & path resolution"). Do not assume the installed skill directory contains them.
@@ -53,7 +53,7 @@ Run this once at the top of any should-i-buy / two-lens / house-view / portfolio
 3. **Let the live contract win.** Live capability discovery is authoritative for the callable namespace, tool availability, parameter names, required fields, types, and enums. Names and schemas in this repository are implementation notes, not permission to call an alias or argument shape that the runtime did not advertise.
 4. **Abort or degrade cleanly on a gap.** If a required convention/house-view file cannot be resolved, or a required logical capability is absent from the discovered set, **stop for gates or mark the affected display section unavailable per §4.** Tell the operator exactly what is missing. Do not invent a namespace, guess a parameter variant, silently proceed through a gate, or fabricate data.
 
-Most should-i-buy failures trace to one of two causes this pre-flight removes — missing convention/house-view files, and stale assumptions about the live connector contract. Resolving both before execution prevents sessions that burn the turn budget retrying calls the runtime cannot accept. This is the open-side complement to §0.3 (validation before reporting done).
+Most stock-review failures trace to one of two causes this pre-flight removes — missing convention/house-view files, and stale assumptions about the live connector contract. Resolving both before execution prevents sessions that burn the turn budget retrying calls the runtime cannot accept. This is the open-side complement to §0.3 (validation before reporting done).
 
 ---
 
@@ -430,7 +430,7 @@ Every workflow output that contains AI-generated narrative, synthesis, or recomm
 
 ## 10. Render Gate
 
-Portfolio-family skills (`client-review`, `morning-brief`, `portfolio-builder`, `portfolio-checkup`, `rebalance`, `explain-portfolio`, `event-review`, `watchlist-monitor`), the desk-level skill `desk-call-list`, and the single-stock report skills (`should-i-buy`, `score-explainer`, `deep-dive`, `due-diligence`, `peer-comparison`, `earnings-quality`, `credit-lens`), and the discovery skills (`thematic-screen`, `macro-outlook`, `country-deep-dive`, `halal-screen`, `scenario-analysis`, `pair-finder`, `stress-test-thesis`, `weekly-themes`) MUST pass their drafted report through the shared deterministic render gate as their **MANDATORY last step**. `SKILL_ANCHORS` in `render_gate.py` is the authoritative registry of gated skills; `test_render_gate.py` enforces it against each SKILL.md in both directions. When adding a gated skill, update this list alongside the registry — the test checks the registry and the SKILL.md files, not this prose.
+Portfolio-family skills (`client-review`, `morning-brief`, `portfolio-builder`, `portfolio-checkup`, `rebalance`, `explain-portfolio`, `event-review`, `watchlist-monitor`), the desk-level skill `desk-call-list`, and the single-stock report skills (`stock-review`, `score-explainer`, `deep-dive`, `due-diligence`, `peer-comparison`, `earnings-quality`, `credit-lens`), and the discovery skills (`thematic-screen`, `macro-outlook`, `country-deep-dive`, `halal-screen`, `scenario-analysis`, `pair-finder`, `stress-test-thesis`, `weekly-themes`) MUST pass their drafted report through the shared deterministic render gate as their **MANDATORY last step**. `SKILL_ANCHORS` in `render_gate.py` is the authoritative registry of gated skills; `test_render_gate.py` enforces it against each SKILL.md in both directions. When adding a gated skill, update this list alongside the registry — the test checks the registry and the SKILL.md files, not this prose.
 
 ### 10.1 Why it exists
 
@@ -663,7 +663,7 @@ Before the session's first write, check `.parallax-policy` in the cwd: if it exi
 
 ## 15. Translator Routing and Failure
 
-Canonical home for the translate step. Skills that accept a language argument (`should-i-buy`, `client-review`, `deep-dive`, `morning-brief`, `score-explainer`) render this section by reference from their `Step 7 — Translate (conditional)`: `Translate per parallax-conventions.md §15.` Do not copy the section into a SKILL.md.
+Canonical home for the translate step. Skills that accept a language argument (`stock-review`, `client-review`, `deep-dive`, `morning-brief`, `score-explainer`) render this section by reference from their `Step 7 — Translate (conditional)`: `Translate per parallax-conventions.md §15.` Do not copy the section into a SKILL.md.
 
 ### §15.1 When it runs
 

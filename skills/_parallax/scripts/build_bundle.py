@@ -559,9 +559,9 @@ _CONNECT = {
 }
 _HANDOFF = {
     "plugin": ('After availability and input checks pass, say "Running /<skill> now." and invoke it. If the host does not load it, '
-               'give the one line to send, e.g. "run should-i-buy on AAPL". Never suggest '
+               'give the one line to send, e.g. "run stock-review on AAPL". Never suggest '
                'installing it manually — the plugin already ships it.'),
-    "zip": ('Give the one line to send, e.g. "run should-i-buy on AAPL", plus: '
+    "zip": ('Give the one line to send, e.g. "run stock-review on AAPL", plus: '
             '"if that workflow isn\'t uploaded yet, add it under Customize → Skills."'),
     "repo": 'After availability and input checks pass, say "Running /<skill> now." and invoke it.',
 }
@@ -986,7 +986,7 @@ def _strip_conventions(lang: "UnshippedLanguage", text: str) -> str:
 
 
 _LANG_LIST_DOCS = (
-    "parallax-should-i-buy/SKILL.md",
+    "parallax-stock-review/SKILL.md",
     "parallax-morning-brief/SKILL.md",
     "parallax-deep-dive/SKILL.md",
     "parallax-client-review/SKILL.md",

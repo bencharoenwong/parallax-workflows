@@ -214,7 +214,7 @@ After a successful Step 6:
   unreachable markets: <count>
 
 Active in: portfolio-builder, rebalance, thematic-screen, morning-brief, client-review, explain-portfolio.
-Conflict-flag only in: should-i-buy, deep-dive.
+Conflict-flag only in: stock-review, deep-dive.
 
 Try it:
   /parallax-portfolio-builder "<your thesis>"     # build a portfolio with this view applied

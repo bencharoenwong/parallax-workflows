@@ -68,4 +68,4 @@ done
 
 echo ""
 echo "Done! $(ls -d "$SCRIPT_DIR"/skills/*/ | grep -v _parallax | grep -cv '__pycache__' | tr -d ' ') workflows installed."
-echo "Try: /parallax-should-i-buy AAPL"
+echo "Try: /parallax-stock-review AAPL"

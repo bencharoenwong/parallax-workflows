@@ -1,6 +1,6 @@
 ---
 name: parallax-due-diligence
-description: "Full research analyst due diligence: all financial statements, Palepu framework, technicals, news, score trends, and full Parallax research report via Parallax MCP tools. Symbol in RIC format. NOT for quick checks (use /parallax-should-i-buy), not for position deep dives without Palepu (use /parallax-deep-dive), not for peer-set comparison only (use /parallax-peer-comparison), not for a client-branded rendering of the research report (use /parallax-white-label-stock-report), not for forensic earnings-quality screening alone (use /parallax-earnings-quality)."
+description: "Full research analyst due diligence: all financial statements, Palepu framework, technicals, news, score trends, and full Parallax research report via Parallax MCP tools. Symbol in RIC format. NOT for quick checks (use /parallax-stock-review), not for position deep dives without Palepu (use /parallax-deep-dive), not for peer-set comparison only (use /parallax-peer-comparison), not for a client-branded rendering of the research report (use /parallax-white-label-stock-report), not for forensic earnings-quality screening alone (use /parallax-earnings-quality)."
 ---
 
 <!-- white-label: integration-pattern.md -->
@@ -9,7 +9,7 @@ description: "Full research analyst due diligence: all financial statements, Pal
 
 ## When not to use
 
-- Quick stock evaluation → use /parallax-should-i-buy
+- Quick stock evaluation → use /parallax-stock-review
 - Position deep dive (no Palepu) → use /parallax-deep-dive
 - Peer comparison only → use /parallax-peer-comparison
 - Forensic earnings-quality screen only → use /parallax-earnings-quality

@@ -1,6 +1,6 @@
 ---
 name: parallax-peer-comparison
-description: "Research analyst peer comparison: peer snapshot, exported data, score trend analysis, and relative price performance via Parallax MCP tools. Compare two named companies, an explicit set of up to three names, or one stock against automatic peers. Symbols in RIC format. NOT for single stock analysis (use /parallax-deep-dive), not for a quick single-name check (use /parallax-should-i-buy), not for full due diligence (use /parallax-due-diligence), not for portfolio analysis (use /parallax-morning-brief)."
+description: "Research analyst peer comparison: peer snapshot, exported data, score trend analysis, and relative price performance via Parallax MCP tools. Compare two named companies, an explicit set of up to three names, or one stock against automatic peers. Symbols in RIC format. NOT for single stock analysis (use /parallax-deep-dive), not for a quick single-name check (use /parallax-stock-review), not for full due diligence (use /parallax-due-diligence), not for portfolio analysis (use /parallax-morning-brief)."
 ---
 
 <!-- white-label: integration-pattern.md -->
@@ -10,7 +10,7 @@ description: "Research analyst peer comparison: peer snapshot, exported data, sc
 ## When not to use
 
 - Single stock deep dive → use /parallax-deep-dive
-- Quick single-name check → use /parallax-should-i-buy
+- Quick single-name check → use /parallax-stock-review
 - Portfolio analysis → use /parallax-morning-brief
 - Full due diligence → use /parallax-due-diligence
 

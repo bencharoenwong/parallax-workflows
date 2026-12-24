@@ -1,6 +1,6 @@
 """Eval spec for /parallax-portfolio-checkup.
 
-Same output family as should-i-buy (structured English research output, MCP tools,
+Same output family as stock-review (structured English research output, MCP tools,
 shared conventions: §9.2 AI-disclosure, "not investment advice" disclaimer,
 About This Report line, conditional Macro Context). It uses the generic structured-English
 checks (sections_present, macro_conditional, ai_disclosure_present,

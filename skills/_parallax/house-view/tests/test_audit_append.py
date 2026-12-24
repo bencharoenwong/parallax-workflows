@@ -21,9 +21,9 @@ _counter = iter(range(1, 10_000))
 
 def _row(**over) -> dict:
     row = {"schema_version": 1, "ts": "2026-10-11T05:50:00Z", "view_id": None,
-           "version_id": None, "skill": "parallax-should-i-buy", "action": "consume",
+           "version_id": None, "skill": "parallax-stock-review", "action": "consume",
            "applied": False, "applied_reason": "no_view",
-           "query_summary": "/parallax-should-i-buy AAPL.O"}
+           "query_summary": "/parallax-stock-review AAPL.O"}
     row.update(over)
     return row
 
@@ -104,7 +104,7 @@ def test_usage_errors_exit_2(work, capsys, args):
 
 
 @pytest.mark.parametrize("rel", ["holdings.json", ".parallax-render/audit-1.json",
-                                 ".parallax-render/should-i-buy-0000000a.md"])
+                                 ".parallax-render/stock-review-0000000a.md"])
 def test_refuses_paths_that_are_not_audit_drafts_and_keeps_them(work, capsys, rel):
     path = work / rel
     path.write_text(json.dumps(_row()))
@@ -158,7 +158,7 @@ def test_documented_command_runs_in_bash_with_hostile_text(work):
     command = blocks[0].strip()
     text = "McDonald's $(touch PWNED) L'Oreal `id` ${HOME} {\"x\": 1}"
     draft = _draft(work, _row(query_summary=text))
-    skill_dir = HOUSE_VIEW_DIR.parent.parent / "parallax-should-i-buy"
+    skill_dir = HOUSE_VIEW_DIR.parent.parent / "parallax-stock-review"
     script = command.replace("<skill-dir>", str(skill_dir)).replace("<draft-path>", draft)
     proc = subprocess.run(["bash", "-c", script], capture_output=True, text=True,
                           cwd=work, timeout=30)
