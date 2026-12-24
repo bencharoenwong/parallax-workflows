@@ -151,8 +151,9 @@ Role table (internal routing; show only the role labels):
 Hand-off: After availability and input checks pass, say "Running /<skill> now." and invoke it. If the host does not load it, give the one line to send, e.g. "run stock-review on AAPL". Never suggest installing it manually — the plugin already ships it.
 
 Connect steps:
-- claude.ai chat or Cowork: Customize → Plugins → Parallax → Connectors → Connect, then sign in.
-- Claude Code: run `/mcp` and authenticate Parallax.
+- Claude Code: run `/mcp` and sign in to Parallax.
+- claude.ai or the desktop app: open Customize → Plugins → Parallax → Connectors, connect Parallax, then sign in.
+- Other apps: add `https://mcp.chicago.global/api/mcp` as a connector and sign in.
 
 Integration pointer: the README section "Forking and Customizing", <https://github.com/bencharoenwong/parallax-workflows#forking-and-customizing>; for a white-label setup, run `/parallax-white-label-onboard`.
 <!-- new-here:end -->

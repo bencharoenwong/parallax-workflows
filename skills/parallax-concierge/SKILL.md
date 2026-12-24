@@ -184,7 +184,9 @@ Role table (internal routing; show only the role labels):
 Hand-off: After availability and input checks pass, say "Running /<skill> now." and invoke it.
 
 Connect steps:
-- Claude Code: run `/mcp` and authenticate Parallax (server `https://mcp.chicago.global/api/mcp`).
+- Claude Code: run `/mcp` and sign in to Parallax.
+- claude.ai or the desktop app: open Customize → Connectors, connect `https://mcp.chicago.global/api/mcp`, then sign in.
+- Other apps: add `https://mcp.chicago.global/api/mcp` as a connector and sign in.
 
 Integration pointer: the README section "Forking and Customizing", <https://github.com/bencharoenwong/parallax-workflows#forking-and-customizing>; for a white-label setup, run `/parallax-white-label-onboard`.
 <!-- new-here:end -->

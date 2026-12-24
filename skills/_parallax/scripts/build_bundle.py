@@ -549,13 +549,21 @@ def transform_concierge(text: str) -> str:
 
 _NEW_HERE = re.compile(r"(<!-- new-here:begin -->\n).*?(<!-- new-here:end -->)", re.S)
 
+_CONNECT_CLAUDE_CODE = "- Claude Code: run `/mcp` and sign in to Parallax."
+_CONNECT_OTHER = f"- Other apps: add `{PARALLAX_MCP_URL}` as a connector and sign in."
+_CONNECT_STEPS = "\n".join((
+    _CONNECT_CLAUDE_CODE,
+    f"- claude.ai or the desktop app: open Customize → Connectors, connect "
+    f"`{PARALLAX_MCP_URL}`, then sign in.",
+    _CONNECT_OTHER))
 _CONNECT = {
-    "plugin": ("- claude.ai chat or Cowork: Customize → Plugins → Parallax → Connectors → "
-               "Connect, then sign in.\n- Claude Code: run `/mcp` and authenticate Parallax."),
-    "zip": (f"- claude.ai: Customize → Connectors → add custom connector "
-            f"`{PARALLAX_MCP_URL}`, then sign in."),
-    "repo": (f"- Claude Code: run `/mcp` and authenticate Parallax (server "
-             f"`{PARALLAX_MCP_URL}`)."),
+    "plugin": "\n".join((
+        _CONNECT_CLAUDE_CODE,
+        "- claude.ai or the desktop app: open Customize → Plugins → Parallax → "
+        "Connectors, connect Parallax, then sign in.",
+        _CONNECT_OTHER)),
+    "zip": _CONNECT_STEPS,
+    "repo": _CONNECT_STEPS,
 }
 _HANDOFF = {
     "plugin": ('After availability and input checks pass, say "Running /<skill> now." and invoke it. If the host does not load it, '
