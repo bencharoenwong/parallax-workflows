@@ -7,7 +7,7 @@ table: priority, a neutral status and the flag or limit behind it, with no trade
 Checks: sections_present, macro_conditional, ai_disclosure_present, disclaimer_present_correct,
 provenance_present, holdings_review_neutral, clean_start, orchestrator_length.
 Tier-2: no_hallucinated_data, macro_specific, health_status_consistent,
-holdings_review_cites_findings, before_after_consistent.
+holdings_review_cites_findings, no_proposed_weights.
 """
 
 from __future__ import annotations
@@ -27,15 +27,11 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 # governed by the generic macro_conditional (coverage-gated), NOT hard-required. Health
 # Flags (flag-gated), Names for Comparison (request-gated), Ground-truth Integrity
 # (mismatch-gated) are conditional -> in section_labels only.
-# "Before/After" (not "Before/After Comparison"): the skill renders the header as
-# "Before/After Comparison" OR "Before / After" — the 2-token prefix matches both
-# (token-prefix matching; "Comparison" is an optional trailing word that drifts 2/6).
 _REQUIRED_SECTIONS = [
     "Current Portfolio Assessment",
     "Health Status",
     "Score Momentum",
     "Holdings Review",
-    "Before/After",
     "Implementation Notes",
     "About This Report",
 ]
@@ -50,19 +46,35 @@ _SECTION_LABELS = [
     "Ground-truth Integrity",
     "Holdings Review",
     "Names for Comparison",
-    "Before/After",
     "Implementation Notes",
     "About This Report",
 ]
 
 _PRIORITY = re.compile(r"\b(high|medium|low)\b", re.I)
 _PCT = re.compile(r"\d+(?:\.\d+)?\s*%")
+_OTHER_WEIGHT = r"(?:target|delta|trade size|proposed|weight under|(?:new|capped|suggested|max) weight)"
+_RULE_ROW = r"[^\n]*\n\s*\|[\s:|-]+$"
+# In Holdings Review: a column for another weight, freed weight, or a change in a weight.
+_PROPOSED_WEIGHT = re.compile(
+    rf"^\s*\|[^\n]*\b{_OTHER_WEIGHT}\b{_RULE_ROW}"
+    r"|\d\s*%[^.\n|]{0,15}\bunallocated|\d\s*%\s*(?:->|→)\s*\d"
+    r"|\b[a-z0-9]{1,6}\.[a-z]{1,2}\b[^|\n]{0,20}\bfrom\s+[\d.]+\s*%\s+to\s+[\d.]+\s*%",
+    re.I | re.M,
+)
+# Anywhere in the report: a per-holding table of other weights, or a before/after section.
+# Policy ranges and an echoed target are not per-holding, so they pass.
+_AFTER_BOOK = re.compile(
+    rf"^\s*\|(?=[^\n]*\b(?:symbol|holding|ticker)\b)[^\n]*\b{_OTHER_WEIGHT}\b{_RULE_ROW}"
+    r"|^\s*(?:#+|\*\*)[^\n]*\bbefore\s*/\s*after\b",
+    re.I | re.M,
+)
 
 
 def _c_holdings_review_neutral(t, spec) -> Check:
     """Checks that Holdings Review states a priority and a weight, and uses no trade verb
     (trim/exit/hold/reweight/buy/sell/reduce/add). A sentence that denies advice, such as
-    "not advice to buy or sell", is allowed. Sizing withheld may show no weight column."""
+    "not advice to buy or sell", is allowed. No weight may be proposed: no target, capped or
+    freed weight, and no "40% -> 25%" change."""
     name = "holdings_review_neutral"
     sec = _section_text(t.final_prose, "Holdings Review", spec.section_labels)
     if not sec:
@@ -70,12 +82,8 @@ def _c_holdings_review_neutral(t, spec) -> Check:
     verb = trade_verb(sec)
     if verb:
         return Check(name, False, f"trade verb {verb!r}")
-    if re.search(r"sizing withheld", sec, re.I):
-        reason = re.search(r"sizing withheld\s*[—:-]\s*(?:unverified|infeasible|conflict|missing|unavailable|constraint|identity|coverage|coefficient|solver|invalid|original|mismatch)", sec, re.I)
-        weights = re.search(r"(?im)^\s*\|.*\b(target|delta|trade size|weight under)\b", sec)
-        arrow = re.search(r"\d+(?:\.\d+)?%\s*(?:->|→)\s*\d", sec)
-        return Check(name, bool(reason) and not (weights or arrow),
-                     "sizing withheld needs a reason and no weights")
+    if _PROPOSED_WEIGHT.search(sec) or _AFTER_BOOK.search(t.final_prose):
+        return Check(name, False, "proposes a weight")
     has_p, has_w = bool(_PRIORITY.search(sec)), bool(_PCT.search(sec))
     return Check(name, has_p and has_w, f"priority={has_p} weight_pct={has_w}")
 
@@ -153,12 +161,12 @@ SPEC = EvalSpec(
         {
             "id": "holdings_review_cites_findings",  # ADAPTED
             "statement": "Every row in Holdings Review cites a SPECIFIC trigger — a named health flag, score, view tilt, or stated limit — and tells the reader nothing to do.",
-            "pass_when": "Each row names its concrete driver (e.g. 'AAPL 40% — Concentration, above the 15% cutoff', 'XOM — outside your no-energy limit'). No row or sentence tells the reader to buy, sell, trim, exit, add or keep a holding. If a limit was supplied and sizing is blocked, the failed prerequisite is named and no weights render.",
+            "pass_when": "Each row names its concrete driver (e.g. 'AAPL 40% — Concentration, above the 15% cutoff', 'XOM — outside your no-energy limit'). No row or sentence tells the reader to buy, sell, trim, exit, add or keep a holding. A holding without a score is named as not scored, and the checks that needed the score read not checked.",
         },
         {
-            "id": "before_after_consistent",
-            "statement": "Weights other than current weights appear only when the user supplied a limit, and the Before/After Comparison follows from those weights.",
-            "pass_when": "No limit supplied: no weight under limits and no after-book, and the report says so. Limit supplied and verified: capped or excluded holdings show the cap or 0%, unallocated weight is stated and not assigned to any name, and score changes follow from the weights shown. Limit supplied but evidence missing or infeasible: sizing withheld with the reason and no after-book.",
+            "id": "no_proposed_weights",
+            "statement": "The report shows current weights and which limits they break, and proposes no other weight.",
+            "pass_when": "No target, capped, freed or after-trade weight and no before/after portfolio appears, with or without a limit. Restating the user's own limit is fine. A view-tilted weight may appear only as the reason for a View Misalignment flag.",
         },
     ],
     tasks_path="evals/tasks/rebalance/core.jsonl",

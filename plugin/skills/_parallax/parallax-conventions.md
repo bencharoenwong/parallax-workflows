@@ -640,7 +640,7 @@ Gates fail closed (§4.0); display sections degrade (§4). The rows below apply 
 | `call-tool` (sequential-only host) | Issue fast-response calls first and async tools (§4 "Async tools") last, in the documented order. Never drop a call. |
 | `ask-operator` | Render the question and its choices in prose and stop. Within that turn the gate is NOT passed and nothing is persisted. An explicit operator answer in a later turn satisfies the gate; where the skill appends an audit row, record which form the answer took in that row's `notes` field per loader.md §6.2, and add no custom key. |
 | `run-shell` — render gate | Do not generate scaffold at all: begin the message at the documented Output Format start; keep every degraded-state note inline in its own section; add `Render gate: not applied (no shell)` to About This Report. Never delete already-generated text by hand — a hand strip is the drift the gate exists to remove (§10.1). |
-| `run-shell` — gate-shaped helper (verdict, eligibility, weights under limits) | Every affected name is `UNVERIFIED` per §4.0, or the skill declares itself unavailable on this host up front. Never recompute the verdict in prose. |
+| `run-shell` — gate-shaped helper (verdict, eligibility) | Every affected name is `UNVERIFIED` per §4.0, or the skill declares itself unavailable on this host up front. Never recompute the verdict in prose. |
 | `run-shell` — display-shaped helper | The section is unavailable per §4 with the stated reason `Computed value unavailable (no shell)`. Never recompute in prose. |
 | `invoke-skill` — translate | Emit the English report with the footer `> Translation to <lang> unavailable on this host; output shown in English.` (§15; distinct from the translator-failed footer). |
 | `invoke-skill` — concierge routing | Route by prose: name the target skill and its usage line. |
@@ -661,7 +661,7 @@ Before the session's first write, check `.parallax-policy` in the cwd: if it exi
 
 **No code of your own.** `.parallax-policy/` holds payload drafts and its `.gitignore`, nothing else. Never write a script, or run code you wrote, to do a helper's job, to inspect a tool result, or to check a report: the documented helper commands are the only commands that read these drafts, and only `render_gate.py` gates a report (§10.3). If a documented command is refused, report the refusal; do not work around it.
 
-**No host-absent fallback.** Without `write-artifact` none of these drafts is written and the helper call is not made. `adaptation.py` and `reconcile.py` render every affected name per the `run-shell` — gate-shaped helper row above (`adaptation.py` is gate-shaped wherever its tier feeds a verdict; the S3 solver is always gate-shaped per §4.0). The `coverage_check.py` sector cross-check renders per the `run-shell` — display-shaped helper row above.
+**No host-absent fallback.** Without `write-artifact` none of these drafts is written and the helper call is not made. `adaptation.py` and `reconcile.py` render every affected name per the `run-shell` — gate-shaped helper row above (`adaptation.py` is gate-shaped wherever its tier feeds a verdict; no workflow runs `reconcile.py`, and it is gate-shaped per §4.0 if a custom one does). The `coverage_check.py` sector cross-check renders per the `run-shell` — display-shaped helper row above.
 
 ---
 

@@ -103,6 +103,8 @@ On load, collapse `quality → profitability` and `defensive → low_volatility`
 
 **Application:** when calling `build_stock_universe`, prepend tilt context to query (e.g., "exclude tech, overweight defensive sectors and small-cap utilities"). After candidates return, re-rank by `score × tilt_multiplier(holding's sector/region/theme)`.
 
+**View-tilted weight of a holding already in the book** (View Misalignment checks): current weight × multiplier, for that holding alone. Multiply together the sector, region and theme multipliers that apply, and cap the product at 2.00×. Do not rescale the results to 100%: rescaling would hide a tilt that covers most of the book. A holding with no applicable tilt has a multiplier of 1.00×. The gap is `|current − tilted| ÷ tilted`; above 25% is View Misalignment. Factor tilts never enter this figure.
+
 ### Factor tilts (re-weight Parallax composite)
 
 | Tilt | Factor weight in composite re-rank |

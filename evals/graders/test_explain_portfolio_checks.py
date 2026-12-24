@@ -54,7 +54,7 @@ Observed divergence: prices fell while scores held. Weekly score lag and unresol
 |---|---|---|---|
 | NVDA.O | Down | Stable | Observed divergence |
 
-## What To Do
+## Further Checks
 Check post-score company developments and account trade history before drawing a causal conclusion. No trading action follows from score stability alone.
 
 ## About This Report

@@ -49,15 +49,10 @@ US tactical regime is risk-off; favors defensive sectors for the rebalance.
 ## Holdings Review
 This table applies published cutoffs and your own limits. It is not advice to buy or sell.
 
-| Priority | Status | Symbol | Current Weight | Weight Under Your Limits | Basis |
-|---|---|---|---|---|---|
-| High | Outside your limit | AAPL.O | 40% | 25% | Above your 25% cap; Concentration |
-| Low | No flag | JNJ.N | 10% | 10% | Stable scores |
-
-15% unallocated.
-
-## Before/After Comparison
-Quality 6.2 now, 7.0 on the invested part under your limits.
+| Priority | Status | Symbol | Current Weight | Basis |
+|---|---|---|---|---|
+| High | Outside your limit | AAPL.O | 40% | 40%, above your 25% cap; Concentration |
+| Low | No flag | JNJ.N | 10% | Stable scores |
 
 ## Implementation Notes
 Liquidity and implementation costs require review; no trade is executed.
@@ -74,13 +69,6 @@ Default Parallax branding.
 def test_golden_passes_every_check():
     res = _results(GOLDEN)
     assert all(res.values()), [n for n, p in res.items() if not p]
-
-
-def test_sections_present_tolerates_before_after_label_drift():
-    # The skill renders "## Before / After" (spaces, no "Comparison") in some runs —
-    # the 2-token "Before/After" required label must still match it.
-    drifted = GOLDEN.replace("## Before/After Comparison", "## Before / After")
-    assert _results(drifted)["sections_present"] is True
 
 
 # --- clean_start --------------------------------------------
@@ -136,7 +124,7 @@ def test_holdings_review_red_when_denial_hides_later_advice():
 
 
 def test_holdings_review_green_without_limits():
-    assert _review("| High | Flagged for review | AAPL.O | 40% | Concentration |\nNo limits were supplied, so no weights under limits are shown. Supply constraints= or policy= to see what your limits imply.") is True
+    assert _review("| High | Flagged for review | AAPL.O | 40% | Concentration |\nNo limits were supplied, so only published cutoffs were checked.") is True
 
 
 def test_holdings_review_green_on_ordinary_words():
@@ -144,8 +132,39 @@ def test_holdings_review_green_on_ordinary_words():
     assert _review("| Low | No flag | JNJ.N | 10% | An increase in the total score since June |") is True
 
 
-def test_holdings_review_green_when_solver_result_is_unverified():
-    assert _review("Sizing withheld — solver_unavailable. AAPL.O: Concentration.") is True
+@pytest.mark.parametrize("basis", [
+    "Best Buy: total score 4.1",
+    '"reduce concentration" was your target',
+    "40% now, 32% under your house view",
+    "40%, above your 30% cap",
+    "Not scored; Low Score not checked",
+    "Cutting it close to the 15% cutoff",
+    "A rate cut to 3.5% is priced in",
+    "Total 4.6, at or below the 5.0 cutoff",
+])
+def test_holdings_review_green_on_facts(basis):
+    assert _review(f"| High | Flagged for review | AAPL.O | 40% | {basis} |") is True
+
+
+@pytest.mark.parametrize("text", [
+    "This is not advice, but you should sell AAPL.O at 40%.",
+    "Cut AAPL.O from 40%.", "Cut back AAPL.O from 40%.", "Take profits in AAPL.O at 40%.",
+    "Cut the AAPL.O weight to 25%.", "Cut **AAPL.O** to 25%.", "Cut 7203.T to 25%.",
+    "An increase in JNJ.N to 25% fits.",
+])
+def test_holdings_review_red_on_indirect_advice(text):
+    assert _review("| High | Flagged for review | AAPL.O | 40% | Concentration |\n" + text) is False
+
+
+@pytest.mark.parametrize("column", ["Weight Under Your Limits", "Target", "Target Weight", "Capped Weight", "Trade Size", "Max Weight", "Proposed"])
+def test_holdings_review_red_on_proposed_weight_column(column):
+    table = f"| Priority | Status | Symbol | Current Weight | {column} |\n|---|---|---|---|---|\n| High | Outside your limit | AAPL.O | 40% | 30% |"
+    assert _review(table) is False
+
+
+@pytest.mark.parametrize("text", ["10% unallocated.", "15% is unallocated.", "AAPL.O 40% → 30%.", "AAPL.O from 40% to 25%."])
+def test_holdings_review_red_on_freed_weight_or_change(text):
+    assert _review("| High | Outside your limit | AAPL.O | 40% | Above your 30% cap |\n" + text) is False
 
 
 # --- macro_conditional (COPIED verbatim — rebalance keeps "Macro Context") --
@@ -168,21 +187,14 @@ def test_macro_conditional_pass_when_not_called_and_absent():
     assert _results(no_macro, calls=[])["macro_conditional"] is True
 
 
-def test_explicit_missing_evidence_withholds_numeric_sizing():
-    prose = "## Holdings Review\nSizing withheld — missing verified coefficient for AAA.X. Diagnostics: concentration remains flagged."
-    assert _results(prose)["holdings_review_neutral"] is True
+@pytest.mark.parametrize("extra", [
+    "## Before/After Comparison\nQuality 6.2 now, 7.0 after.",
+    "## Implementation Notes\n| Symbol | Current | Target |\n|---|---|---|\n| AAPL.O | 40% | 25% |",
+])
+def test_no_proposed_weights_elsewhere_in_the_report(extra):
+    assert _results(GOLDEN + "\n" + extra)["holdings_review_neutral"] is False
 
 
-def test_withheld_marker_cannot_carry_weight_table():
-    prose = "## Holdings Review\nSizing withheld — UNVERIFIED coverage.\n| Symbol | Target |\n|---|---|\n| AAA.X | 25% |"
-    assert _results(prose)["holdings_review_neutral"] is False
-
-
-def test_withheld_marker_cannot_launder_trade_size_arrow():
-    prose = "## Holdings Review\nSizing withheld — infeasible policy. Suggested AAA.X 40% → 25%."
-    assert _results(prose)["holdings_review_neutral"] is False
-
-
-def test_withheld_requires_specific_failure_reason():
-    prose = "## Holdings Review\nSizing withheld."
-    assert _results(prose)["holdings_review_neutral"] is False
+def test_policy_ranges_and_echoed_target_are_not_proposed_weights():
+    extra = "## Mandate Constraints Applied\n| Constraint or target | Effect |\n|---|---|\n| max 25% | AAPL.O is outside it |"
+    assert _results(GOLDEN + "\n" + extra)["holdings_review_neutral"] is True

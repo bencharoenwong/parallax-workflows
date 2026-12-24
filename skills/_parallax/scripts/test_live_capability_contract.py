@@ -182,6 +182,34 @@ def test_rebalance_is_namespace_neutral_and_schema_bound(skill_root: str) -> Non
     assert "guessed-shape retry" in text
 
 
+@pytest.mark.parametrize("skill_root", SKILL_ROOTS)
+def test_rebalance_proposes_no_weights(skill_root: str) -> None:
+    text = _read(f"{skill_root}/parallax-rebalance/SKILL.md")
+    policy = _read(f"{skill_root}/parallax-rebalance/references/policy-reconciliation.md")
+
+    assert "**Propose no weights.**" in text
+    for removed in ("Weight Under Your Limits", "Before/After", "Sizing gate", "sizing withheld"):
+        assert removed.lower() not in (text + policy).lower()
+    # The live overlap reply carries no date. That skips one comparison and blocks nothing.
+    assert "the comparison is unavailable: skip the helper call" in text
+    assert "Give every entry its `region` and `sector`" in policy
+    assert "Leave out `CASH.<currency>` lines" in policy
+    assert "divided by the total supplied weight of the equity holdings" in policy
+    assert "UNVERIFIED** for those holdings only" in policy
+
+
+@pytest.mark.parametrize("skill_root", SKILL_ROOTS)
+def test_rebalance_gives_an_unscored_holding_no_guideline(skill_root: str) -> None:
+    text = _read(f"{skill_root}/parallax-rebalance/SKILL.md")
+    loader = _read(f"{skill_root}/_parallax/house-view/loader.md")
+
+    assert "A check that needs a missing score renders as not checked, never as passed." in text
+    assert "For a holding with no score" in text and "no view-tilted weight" in text
+    assert '"Not fully checked"' in text
+    # One defined method, so the same book gives the same figure on every run.
+    assert "Do not rescale the results to 100%" in loader
+
+
 def test_repo_instruction_does_not_require_a_fixed_alias() -> None:
     text = _read("CLAUDE.md")
 

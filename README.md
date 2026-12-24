@@ -244,7 +244,7 @@ All portfolio workflows take holdings as JSON: `[{"symbol":"AAPL.O","weight":0.2
 | `/parallax-event-review "event" start end [holdings]` | How the book did over a past event window, with fund look-through |
 | `/parallax-client-review [holdings]` | Full analysis, talk tracks, meeting prep |
 | `/parallax-morning-brief [holdings]` | Market regime, macro, portfolio health, news |
-| `/parallax-rebalance [holdings]` | Health flags per holding, and the weights that would meet the limits you set |
+| `/parallax-rebalance [holdings]` | Health flags per holding, and which holdings fall outside the limits you set |
 | `/parallax-scenario-analysis "event" portfolio=[holdings]` | Exposure assessment and holdings to review |
 
 ### Desk

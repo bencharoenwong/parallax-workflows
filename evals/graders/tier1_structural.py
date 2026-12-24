@@ -65,15 +65,21 @@ def _section_present(prose: str, heading: str) -> bool:
 
 
 _TRADE_VERB = re.compile(
-    r"\b(?:(?:trim|exit|reweight|buy|sell|reduc|add)"
+    r"\b(?:(?:trim|exit|reweight|(?<!best )buy|sell|reduc|add)"
     r"(?:e|es|ed|s|ing|med|ming|ted|ting)?|sold|hold"
-    r"|increase(?!\s+in\b)|increasing|rotat(?:e|ing))\b",
+    r"|increase(?!\s+in\b(?![^|\n]{0,40}\bto\s+\d+(?:\.\d+)?\s*%))|increasing|rotat(?:e|ing)"
+    r"|tak(?:e|ing)\s+(?:some\s+)?profits?"
+    r"|(?<!rate )cut(?:ting)?(?=\s+(?:back|your|the\s+(?:position|holding)|it(?!\s+close)"
+    r"|\W{0,2}[a-z0-9]{1,6}\.[a-z]{1,2})\b|\s[^|\n]{0,40}\bto\s+\d+(?:\.\d+)?\s*%))\b",
     re.I,
 )
-# Only an explicit denial of advice is exempt, and only up to the next stop.
+# Exempt: an explicit denial of advice, up to the next stop or a turn such as ", but";
+# and the user's own quoted "reduce concentration" target.
 _NEGATED = re.compile(
     r"\b(?:(?:not|never)\s+(?:advice|an instruction|a recommendation)"
-    r"|(?:does|do) not (?:tell|recommend))\b[^.;|\n]*",
+    r"|(?:does|do) not (?:tell|recommend))\b"
+    r"(?:(?!,?\s+(?:but|so|yet|however|instead)\b)[^.;|\n])*"
+    r"|[\"“]reduce concentration\b[^\"”\n]*[\"”]",
     re.I,
 )
 

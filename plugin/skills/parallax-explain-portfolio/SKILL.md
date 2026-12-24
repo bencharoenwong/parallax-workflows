@@ -91,7 +91,7 @@ Report observed score changes and price changes separately, with dates and the w
 
 ### Step 5 — Compose
 
-Fill **Output Format** below in order. What To Do names unresolved evidence, relevant risk/mandate checks and optional further investigation; stable scores, missing news or a price decline alone cannot justify hold/add/trim. If a view is active, distinguish institutional exposure alignment from evidence about returns or client objectives. House View Preamble per loader.md §5.1; Branding Header per integration-pattern.md §5; `parallax-conventions.md §9.2` disclosure; disclaimer per loader.md §5 rule 5 when a view is active, otherwise `parallax-conventions.md §9.1`; audit entry per loader.md §6. Tone calm and explanatory.
+Fill **Output Format** below in order. Further Checks names unresolved evidence, relevant risk/mandate checks and optional further investigation; stable scores, missing news or a price decline alone cannot justify hold/add/trim. If a view is active, distinguish institutional exposure alignment from evidence about returns or client objectives. House View Preamble per loader.md §5.1; Branding Header per integration-pattern.md §5; `parallax-conventions.md §9.2` disclosure; disclaimer per loader.md §5 rule 5 when a view is active, otherwise `parallax-conventions.md §9.1`; audit entry per loader.md §6. Tone calm and explanatory.
 
 ### Step 6 — Render (deterministic gate, mandatory)
 
@@ -115,7 +115,7 @@ The entire final message is that command's stdout. The stderr `[render-gate] WAR
 - **Factor Exposure** (observed factor-score changes and possible regime connections, without quantitative factor-return claims unsupported by a measured method; if view active, compare observed exposure to intended tilts)
 - **Top Detractors** (for each of top 3: observed return and score dates, supported news, competing explanations and unresolved evidence; view-exposure tags describe institutional positioning only)
 - **The Key Question: Noise or Signal?** (observational price/score summary with a per-holding pattern table, competing explanations, unknowns and the score-lag caveat; explicitly say the observations do not establish whether the loss is temporary or its cause)
-- **What To Do** (prioritized evidence checks and optional investigation grounded in the unresolved question; no hold/add/trim inference from price/score patterns; institutional alignment is separate from client objectives)
+- **Further Checks** (prioritized evidence checks and optional investigation grounded in the unresolved question; no hold/add/trim inference from price/score patterns; institutional alignment is separate from client objectives)
 - **About This Report** (always present): one line stating branding state per integration-pattern.md §7 markdown column (render per table; do not collapse). If a logo was skipped per the Branding Header rule, append `Logo on file: <basename>` as a second About This Report line.
 
 Append audit log entry per loader.md §6.

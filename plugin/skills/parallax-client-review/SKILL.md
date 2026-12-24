@@ -12,7 +12,7 @@ description: "RIA/wealth advisor client portfolio review: full analysis, redunda
 - Fund manager morning brief → use /parallax-morning-brief
 - Single stock analysis → use /parallax-stock-review
 - Retail investor health check → use /parallax-portfolio-checkup
-- Weights that would meet limits you set → use /parallax-rebalance
+- Which holdings fall outside limits you set → use /parallax-rebalance
 - "Why am I down?" attribution → use /parallax-explain-portfolio
 - Review of how a book did over a named past market event → use /parallax-event-review
 
@@ -103,7 +103,7 @@ After Step 3 selects verified-equity drill-down holdings (≤ 8), `call-tool` to
 
 ### Step 4 — Compute
 
-Health flags **per holding** per `references/recommendation-matrix.md` (Low Score ≤ 5.0, Concentration >15% or in a top-3 >45%, Redundancy pair, Value Trap ≤ 3.0, Macro Misalignment); with a view add View Misalignment (>25% off the view-tilted target) and View Excluded, plus the portfolio view-alignment score. Redundancy low-confidence under 60% coverage. Health status: Healthy (0) · Monitor (1–2) · Attention (3+); View Excluded is Attention regardless. Drill-down selection: weight >10%, any flag, or macro-misaligned; by flag count then weight; cap 8. Priorities and statuses per the matrix; every status cites a finding; View Excluded → flagged for full-position review (High); View Misalignment → flagged for allocation review (Medium unless paired).
+Health flags **per holding** per `references/recommendation-matrix.md` (Low Score ≤ 5.0, Concentration >15% or in a top-3 >45%, Redundancy pair, Value Trap ≤ 3.0, Macro Misalignment); with a view add View Misalignment (>25% off the view-tilted weight, defined in loader.md §3) and View Excluded, plus the portfolio view-alignment score. Redundancy low-confidence under 60% coverage. Health status: Healthy (0) · Monitor (1–2) · Attention (3+); View Excluded is Attention regardless. Drill-down selection: weight >10%, any flag, or macro-misaligned; by flag count then weight; cap 8. Priorities and statuses per the matrix; every status cites a finding; View Excluded → flagged for full-position review (High); View Misalignment → flagged for allocation review (Medium unless paired).
 
 **Client policy S1 + S2** (only if `policy=` present and tier is not `no_policy`)
 

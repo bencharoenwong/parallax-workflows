@@ -123,7 +123,7 @@ evals/
 │   ├── explain-portfolio/  # reactive drawdown attribution
 │   ├── morning-brief/      # fund-manager daily regime/health brief
 │   ├── portfolio-builder/  # constructive thesis-to-allocation
-│   ├── rebalance/          # flags per holding + weights under user limits
+│   ├── rebalance/          # flags per holding + limits broken
 │   ├── watchlist-monitor/  # score-surveillance scan (no weights)
 │   ├── deep-dive/          # single-position research (structural-only)
 │   ├── portfolio-checkup/  # DRAFT — spec only, never run live
@@ -144,7 +144,7 @@ evals/
 - `explain-portfolio` — drawdown explanation; checks return-illustration method labels and observed price/score patterns. Driver hypotheses do not establish measured causal attribution or whether a loss is temporary.
 - `morning-brief` — fund-manager daily regime/health brief; includes 800-word limit and macro-snapshot grounding checks.
 - `portfolio-builder` — constructive thesis-to-allocation; includes holdings-allocated check (weights + scores).
-- `rebalance` — flags per holding + weights under user limits; includes holdings-review-neutral check.
+- `rebalance` — flags per holding + which limits each one breaks; includes holdings-review-neutral check.
 - `watchlist-monitor` — score-surveillance scan (no weights); includes score-changes-quantified check.
 - `deep-dive` — single-position research; includes technical-fallback structural check.
 - `portfolio-checkup` — **DRAFT spec only, never run.** Same output family as

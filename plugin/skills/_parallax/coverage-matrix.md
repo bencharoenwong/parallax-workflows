@@ -82,7 +82,7 @@ When a tool returns empty/error after the right routing, the skill's response de
 
 | Skill type | Examples | Contract on per-component failure |
 |---|---|---|
-| **Sizing / construction** | `parallax-pair-finder` (hedge ratios), `parallax-rebalance` (weights under the user's limits) | **Atomic gate.** Refuse to render the primary deliverable. A partially-computed hedge ratio is a confidence-building lie. Halt with named failure + operator-action options (see `parallax-pair-finder/SKILL.md` Batch C.5). |
+| **Sizing / construction** | `parallax-pair-finder` (hedge ratios) | **Atomic gate.** Refuse to render the primary deliverable. A partially-computed hedge ratio is a confidence-building lie. Halt with named failure + operator-action options (see `parallax-pair-finder/SKILL.md` Batch C.5). |
 | **Aggregation / attribution** | `parallax-explain-portfolio` (return decomposition), `parallax-portfolio-checkup` (health flags), `parallax-morning-brief` (per-holding news) | **Partial render with explicit MISSING blocks.** Compute the aggregate on the remaining weight; surface each missing component by name. Never silently zero or drop. (See `parallax-explain-portfolio/SKILL.md` Step 1c.) |
 | **Per-symbol research** | `parallax-stock-review`, `parallax-deep-dive`, `parallax-due-diligence` | **Per-section partial.** If one tool fails (e.g., news), render that section per `_parallax/parallax-conventions.md` §4 (a failed job renders "Analysis unavailable — <short reason>"; a job still running after its checks renders the §4 pending text) and continue with the other sections. |
 
