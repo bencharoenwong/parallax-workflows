@@ -145,7 +145,7 @@ If active view: use the view-aware disclaimer per loader.md §5 rule 5. Otherwis
 
 - First line is `## Scenario Summary` or the House View Preamble / Branding Header; every Output Format section rendered or marked pending/unavailable with its reason.
 - Every holding is in the Exposure Heat Map (equity), listed as ETF exposure-limited, or in Ground-truth Integrity as ⚠ MISMATCH or UNCHECKED; none silently dropped.
-- Holdings to Review carries the §12 preface; no holding is labeled or described with buy, sell, trim, exit, add, reduce, hold or reweight.
+- Holdings to Review carries the §12 preface; no holding is given a label or an instruction to buy, sell, trim, exit, add, reduce, hold or reweight.
 - When a view is active: the `view_status` banner appears verbatim; a contradicting scenario is stated; audit entry appended per loader.md §6.
 - The render gate ran and the reply is its stdout (or the §14.3 note is present in About This Report).
 - `parallax-conventions.md §9.2` disclosure and the view-aware or scenario disclaimer are present; expected spend stated (Gotchas).

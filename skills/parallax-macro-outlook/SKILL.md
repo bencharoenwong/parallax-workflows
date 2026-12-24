@@ -24,7 +24,7 @@ description: "Full macro regime analysis with optional equity screening: country
 - Smaller/EM markets may have fewer scored equities — set expectations. ETFs are not in the scoring universe.
 - Apply `_parallax/white-label/integration-pattern.md` §2 (load), §5 (Branding Header), §7 (About This Report, with the unconditional currency line).
 
-Deep macro regime analysis with optional equity opportunity screening. Covers any of Parallax's 40+ global markets.
+Deep macro regime analysis with optional equity screening. Covers any of Parallax's 40+ global markets.
 
 ## Usage
 
@@ -104,7 +104,7 @@ The entire final message is that command's stdout. The stderr `[render-gate] WAR
 - **Factor Regime Interaction** (which factors are favored/disfavored in this environment; under `audience=client_safe`, factor names carry the §13.3 gloss)
 - **Regime Implications** (which factors and sectors the regime read favors/disfavors — informational per conventions §12)
 - **Ground-truth Integrity** (only if equity screening included AND any mismatch detected — table: `input_ticker`, `returned_name`, `expected_name`, status, per loader.md §5 rule 3)
-- **Top Equity Opportunities** (if equity screening included: table with symbol, name, sector, score, trend — names are the `get_company_info` names-of-record; ⚠ MISMATCH rows flagged inline; untilted by design). Universe caveat: rankings cover listed equities with Parallax factor coverage only — funds/OEICs are not screened.
+- **Top-Scoring Stocks** (if equity screening included: table with symbol, name, sector, score, trend — names are the `get_company_info` names-of-record; ⚠ MISMATCH rows flagged inline; untilted by design). Universe caveat: rankings cover listed equities with Parallax factor coverage only — funds/OEICs are not screened.
 - **Data Freshness** (when macro data was last updated)
 - **About This Report** (always present): one line stating branding state per integration-pattern.md §7 markdown column (render per table; do not collapse). If a logo was skipped per the Branding Header rule, append `Logo on file: <basename>` as a second About This Report line. Always append the §7 currency line: `Currency: figures as reported by source data; no base-currency conversion applied.` Under `audience=client_safe`, append the §13.4 mode line.
 
@@ -118,7 +118,7 @@ If active view: use the view-aware disclaimer per loader.md §5 rule 5. Otherwis
 - Market not covered: say so under Regime Status and stop the macro depth for that market; other markets still render.
 - `macro_analyst.report_date` is stale or absent: Data Freshness states the date (or "unavailable" if absent); the analysis proceeds with the caveat.
 - `get_telemetry` unavailable: Regime Status renders from `macro_analyst` only and says the regime tag was unavailable; the §7.4 check is skipped.
-- Equity census unavailable or thin: Top Equity Opportunities states the coverage limit.
+- Equity census unavailable or thin: Top-Scoring Stocks states the coverage limit.
 - House-view banner states `malformed` / `expired` / `critical`: the banner renders verbatim (conventions §0.3 item 4).
 - Host lacks a primitive: conventions §14.3, per primitive.
 

@@ -205,7 +205,7 @@ When a skill produces a ranked output (e.g., Top-Scoring Stocks) and also needs 
 - C1 establishes rank (composite scoring + ground-truth check)
 - C1.5 annotates with macro_tag — starts once rank is set and the 3b macro fetch has returned (3b issues in Batch A for user-named markets, otherwise with C2 and C3); C1.5 never gates C2 or C3
 - C2 calls `export_peer_comparison` on the highest-scored trusted row
-- C3 calls `get_financials` on top-3 trusted picks
+- C3 calls `get_financials` on top-3 trusted stocks
 
 C1.5 does NOT gate C2 or C3 because C2 and C3 only need the rank C1 produced — they do not need C1.5's annotations.
 

@@ -174,7 +174,7 @@ For each candidate, render:
 - **Hedge ratios** (arithmetic, never a suggested position size):
   - Dollar-neutral: 1:1 notional
   - Beta-neutral: `<ratio>` dollars short per dollar long (β_long / β_short = `<num>`)
-- **Idiosyncratic thesis residual**: 1-2 sentence narrative — "After this pair, you are net long `<top factor>` and `<sector/macro>`; the bet is `<plain English>`."
+- **Idiosyncratic thesis residual**: 1-2 sentence narrative — "The pair is net long `<top factor>` and `<sector/macro>`; its result depends on `<plain English>`."
 - **(`--with-history` only)** Historical price-return correlation `<corr>`, synthetic spread vol `<vol>` annualized, peak-relative max drawdown `<dd>`, positive-month fraction `<hr>` (including partial months), with the helper basis/cost exclusions.
 
 #### 4. Mandatory disclaimers (bottom)

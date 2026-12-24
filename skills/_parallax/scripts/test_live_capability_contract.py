@@ -96,6 +96,7 @@ def test_white_label_report_stops_when_sign_in_fails(skill_root: str) -> None:
         ("thematic-screen", "Top-Scoring Stocks"),
         ("earnings-quality", "Further Checks"),
         ("watchlist-monitor", "Further Checks"),
+        ("macro-outlook", "Top-Scoring Stocks"),
     ],
 )
 def test_review_sections_use_neutral_headings(skill_root: str, name: str, heading: str) -> None:
@@ -108,9 +109,11 @@ def test_review_sections_use_neutral_headings(skill_root: str, name: str, headin
         "Replacement Candidates",
         "Sector Rotation Thesis",
         "Top Opportunities",
+        "Top Equity Opportunities",
         "Top Picks",
+        "Top-Pick",
     ):
-        assert old not in text
+        assert old.lower() not in text.lower()
 
 
 @pytest.mark.parametrize("skill_root", SKILL_ROOTS)
