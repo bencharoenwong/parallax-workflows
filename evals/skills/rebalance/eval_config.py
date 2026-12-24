@@ -52,7 +52,7 @@ _SECTION_LABELS = [
 
 _PRIORITY = re.compile(r"\b(high|medium|low)\b", re.I)
 _PCT = re.compile(r"\d+(?:\.\d+)?\s*%")
-_OTHER_WEIGHT = r"(?:target|delta|trade size|proposed|weight under|(?:new|capped|suggested|max) weight)"
+_OTHER_WEIGHT = r"(?:target|weight delta|trade size|proposed|suggested|weight under|(?:new|capped|max) weight)"
 _RULE_ROW = r"[^\n]*\n\s*\|[\s:|-]+$"
 # In Holdings Review: a column for another weight, freed weight, or a change in a weight.
 _PROPOSED_WEIGHT = re.compile(

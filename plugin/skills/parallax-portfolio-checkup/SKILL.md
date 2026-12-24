@@ -12,7 +12,7 @@ description: "Individual investor portfolio checkup: health flags, factor scores
 - Fund manager morning brief → use /parallax-morning-brief
 - Client portfolio review (RIA) → use /parallax-client-review
 - "Why am I down?" attribution → use /parallax-explain-portfolio
-- Weights that would meet limits you set → use /parallax-rebalance
+- Which holdings fall outside limits you set → use /parallax-rebalance
 - Single stock analysis → use /parallax-stock-review
 - Portfolio with significant ETF allocation → equity scope only in v1; ETF holdings fail V2 scoring and may silently mismap in V1. A comprehensive proactive ETF health assessment is unsupported here; do not assign equity scores or a full-book health badge to ETFs. Offer /parallax-explain-portfolio only when the user actually asks about a drawdown/return over a period, preserving that concern. Do not invent a loss question to obtain an ETF-aware route.
 

@@ -113,7 +113,7 @@ Macro overview totals below show normal and conditional maximum prices separatel
 | `/parallax-explain-portfolio` | **28.05 + 0.1P** | Ten equity identities, scores, trends and prices; telemetry; two tactical markets; three news jobs. Reuse matching existing detractor snapshots. |
 | `/parallax-event-review` | **5.1 + 0.15E + 0.1F** | One portfolio analysis (5), one score-history read (0.1), E equities scored and name-checked (0.15 each) and F fund look-throughs (0.1 each). Six equities and one fund cost 6.1. Symbol searches cost 0. Window length does not change the cost. |
 | `/parallax-scenario-analysis` | **41.55 + 0.1P** | Ten equity holdings, two sector news jobs, one tactical market, two assessments and analysis. Requested additions add universe/candidate/financial reads. |
-| `/parallax-rebalance` | **23.5 + 0.1P** | Ten equity holdings, three tactical markets, snapshots, trends, redundancy and portfolio analysis. Proposed V2 scoring is local; V1 quick scoring and replacement/repair calls add costs. |
+| `/parallax-rebalance` | **23.5 + 0.1P** | Ten equity holdings, three tactical markets, snapshots, trends, redundancy and portfolio analysis. V1 quick scoring and replacement/repair calls add costs. |
 | `/parallax-client-review` | **64.1 + 0.1P** | Ten equities, three tactical markets, eight drill-downs, five news jobs, one assessment and two analyses. Reuse verified matching snapshots. |
 | `/parallax-desk-call-list` | **32.55 example** | `0.05 + 0.05Q + 0.25E + 0.15F + 5·min(E,K)`. Q successful price-symbol reads; E/F equity/ETF movers; K news cap. Pure-equity U20/E6/K10 costs32.55. Classification-success price retries can increase Q. |
 

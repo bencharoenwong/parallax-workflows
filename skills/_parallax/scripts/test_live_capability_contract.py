@@ -206,6 +206,9 @@ def test_rebalance_gives_an_unscored_holding_no_guideline(skill_root: str) -> No
     assert "A check that needs a missing score renders as not checked, never as passed." in text
     assert "For a holding with no score" in text and "no view-tilted weight" in text
     assert '"Not fully checked"' in text
+    # A theme or name the data cannot settle is disclosed, never reported as clear.
+    assert "Never report it as clear or as not held." in text
+    assert "exclusion not checked\" under Mandate Constraints Applied and never as passed" in text
     # One defined method, so the same book gives the same figure on every run.
     assert "Do not rescale the results to 100%" in loader
 

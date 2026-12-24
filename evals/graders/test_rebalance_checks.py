@@ -140,6 +140,7 @@ def test_holdings_review_green_on_ordinary_words():
     "Not scored; Low Score not checked",
     "Cutting it close to the 15% cutoff",
     "A rate cut to 3.5% is priced in",
+    "Management cut guidance to 3%",
     "Total 4.6, at or below the 5.0 cutoff",
 ])
 def test_holdings_review_green_on_facts(basis):
@@ -156,7 +157,7 @@ def test_holdings_review_red_on_indirect_advice(text):
     assert _review("| High | Flagged for review | AAPL.O | 40% | Concentration |\n" + text) is False
 
 
-@pytest.mark.parametrize("column", ["Weight Under Your Limits", "Target", "Target Weight", "Capped Weight", "Trade Size", "Max Weight", "Proposed"])
+@pytest.mark.parametrize("column", ["Weight Under Your Limits", "Target", "Target Weight", "Capped Weight", "Trade Size", "Max Weight", "Proposed", "Suggested"])
 def test_holdings_review_red_on_proposed_weight_column(column):
     table = f"| Priority | Status | Symbol | Current Weight | {column} |\n|---|---|---|---|---|\n| High | Outside your limit | AAPL.O | 40% | 30% |"
     assert _review(table) is False
@@ -197,4 +198,9 @@ def test_no_proposed_weights_elsewhere_in_the_report(extra):
 
 def test_policy_ranges_and_echoed_target_are_not_proposed_weights():
     extra = "## Mandate Constraints Applied\n| Constraint or target | Effect |\n|---|---|\n| max 25% | AAPL.O is outside it |"
+    assert _results(GOLDEN + "\n" + extra)["holdings_review_neutral"] is True
+
+
+def test_score_trend_table_with_a_delta_column_is_allowed():
+    extra = "## Score Momentum\n| Symbol | Score Now | Score 26w Ago | Delta |\n|---|---|---|---|\n| AAPL.O | 4.6 | 5.9 | -1.3 |"
     assert _results(GOLDEN + "\n" + extra)["holdings_review_neutral"] is True
