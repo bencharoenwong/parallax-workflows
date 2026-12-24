@@ -26,7 +26,7 @@ Scope of THIS file:
 
 Time-travel approach
 --------------------
-We do NOT mock ``date.today``. Instead, the tests directly mutate
+We do NOT mock ``view_date``. Instead, the tests directly mutate
 ``view.yaml``'s ``metadata.effective_date`` (and, where needed,
 ``valid_through``) to shift the view's age relative to today. This is
 the same mechanism a backdated CIO view would exercise in production
@@ -279,7 +279,7 @@ def _backdate_view(view_dir: Path, *, effective_days_ago: int) -> None:
     view_yaml = view_dir / "view.yaml"
     view_data = yaml.safe_load(view_yaml.read_text())
     new_effective = (
-        datetime.date.today() - datetime.timedelta(days=effective_days_ago)
+        view_status.view_date() - datetime.timedelta(days=effective_days_ago)
     )
     view_data.setdefault("metadata", {})["effective_date"] = (
         new_effective.isoformat()
@@ -288,7 +288,7 @@ def _backdate_view(view_dir: Path, *, effective_days_ago: int) -> None:
     # valid_through out to 1 year past today so view_status stays in
     # one of {active, warning, critical}, never expired.
     far_future = (
-        datetime.date.today() + datetime.timedelta(days=365)
+        view_status.view_date() + datetime.timedelta(days=365)
     )
     view_data["metadata"]["valid_through"] = far_future.isoformat()
     view_yaml.write_text(yaml.safe_dump(view_data, sort_keys=False))
@@ -378,7 +378,7 @@ def test_e2e_full_operator_lifecycle_v1_to_v2_with_drift_remediation(
     assert aged_status.tilts_apply is True
     # Pre-flight protocol condition (view_age >= 30) is now satisfied.
     age_days = (
-        datetime.date.today()
+        view_status.view_date()
         - datetime.date.fromisoformat(aged_status.effective_date)
     ).days
     assert age_days > 30

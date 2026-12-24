@@ -23,7 +23,7 @@ import json
 import os
 import sys
 from dataclasses import asdict, dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +32,24 @@ import yaml
 DEFAULT_DIR = Path("~/.parallax/active-house-view").expanduser()
 CRITICAL_DAYS = 10
 WARNING_DAYS = 14
+
+# View dates are Singapore calendar dates, whatever the operator's own zone.
+# Singapore has no daylight saving, so a fixed offset is exact and needs no
+# system time-zone database.
+VIEW_TZ = timezone(timedelta(hours=8), "SGT")
+
+
+def view_date(moment: datetime | None = None) -> date:
+    """The house-view calendar date at `moment` (timezone-aware), default now.
+
+    Code that writes `effective_date` and code that compares against it both
+    call this, so a view saved now is in effect now.
+    """
+    if moment is None:
+        moment = datetime.now(VIEW_TZ)
+    if moment.tzinfo is None:
+        raise ValueError("view_date needs a timezone-aware datetime")
+    return moment.astimezone(VIEW_TZ).date()
 
 
 @dataclass(frozen=True)
@@ -69,7 +87,7 @@ def compute_status(
     view_dir: Path | None = None,
     today: date | None = None,
 ) -> ViewStatus:
-    today = today or date.today()
+    today = today or view_date()
     view_dir = _resolve_dir(view_dir)
     view_path = view_dir / "view.yaml"
 

@@ -24,6 +24,10 @@ All notable changes to `parallax-workflows`. Dates in YYYY-MM-DD.
 - The client-policy check rejects a malformed house-view tilts file instead of reading it as no view. It states when a region or sector dimension was not measured instead of reporting 0% held, and it states that the policy's total-portfolio ranges were not checked. It rejects a holding that has no symbol. A tilt of 0 now means no tilt, so it no longer cancels a tilt on a broader region.
 - The AI disclosure says "conclusions" where it said "recommendations".
 
+### Fixed
+
+- A house view saved during a US evening is in effect at once. The saved date came from UTC and the check used the computer's local date, so the view read as "not yet effective" until midnight. Both now use the Singapore calendar date. A view's last day therefore ends at midnight in Singapore, which is late morning in New York.
+
 ## 2026.11.2
 
 ### Entity attribution

@@ -148,7 +148,7 @@ Components are usually coarse — a prose view rarely articulates sub-factor lev
 **Required uploader-supplied fields** (cannot be extracted from source — ask via `ask-operator` after extraction):
 - `metadata.uploader_role` (single-select: CIO / PM / Investment Committee / Strategist / Other)
 - `metadata.basis_statement` (free text — what's the basis for this view? IC meeting, strategy memo, regulatory mandate)
-- `metadata.effective_date` (date, default today)
+- `metadata.effective_date` (date, default today in Singapore, from `TZ=Asia/Singapore date +%F`; `view_status.py` uses the same calendar)
 - `metadata.valid_through` OR `metadata.auto_expire_days` (date or int; default `auto_expire_days = 90`)
 
 ### Step 5 — Confirm (operator gate, REQUIRED before save)
