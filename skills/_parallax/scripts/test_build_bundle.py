@@ -1032,6 +1032,36 @@ def test_plugin_bundles_the_parallax_connector():
     assert bb.PARALLAX_MCP_URL == "https://mcp.chicago.global/api/mcp"
 
 
+def test_connect_steps_follow_the_distribution(tmp_path, monkeypatch, web_build):
+    """Contract: README "Get started" step 3. The plugin bundles its connector,
+    so its emitted instructions must open the plugin's Connectors tab; an
+    uploaded package bundles none and must give the server URL. Rejects a
+    build that tells plugin users to add a second connector."""
+    built = tmp_path / "plugin"
+    monkeypatch.setattr(bb, "PLUGIN_DIR", built)
+    monkeypatch.setattr(bb, "MARKETPLACE_FILE", tmp_path / "marketplace.json")
+    bb.build_plugin()
+
+    def steps(path):
+        return [ln.strip() for ln in path.read_text(encoding="utf-8").splitlines()
+                if ln.strip().startswith("- claude.ai or the desktop app:")]
+
+    for rel in ("_parallax/parallax-conventions.md",
+                "parallax-white-label-stock-report/SKILL.md",
+                "parallax-concierge/SKILL.md"):
+        assert steps(built / "skills" / rel) == [
+            "- claude.ai or the desktop app: open Customize → Plugins → Parallax → "
+            "Connectors, connect Parallax, then sign in."], rel
+
+    _, unzipped = web_build
+    vendored = sorted(unzipped.rglob("_vendored/_parallax/parallax-conventions.md"))
+    assert vendored
+    for path in vendored:
+        assert steps(path) == [
+            "- claude.ai or the desktop app: open Customize → Connectors, connect "
+            "`https://mcp.chicago.global/api/mcp`, then sign in."], path
+
+
 def test_plugin_version_is_a_date():
     import re
     assert re.fullmatch(r"20\d\d\.(1[0-2]|[1-9])\.(3[01]|[12]\d|[1-9])", bb.PLUGIN_VERSION)
