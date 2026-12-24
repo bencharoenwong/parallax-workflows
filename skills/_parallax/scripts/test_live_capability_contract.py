@@ -93,6 +93,7 @@ def test_white_label_report_stops_when_sign_in_fails(skill_root: str) -> None:
         ("scenario-analysis", "Names for Comparison"),
         ("morning-brief", "Items to Review"),
         ("country-deep-dive", "Top-Scoring Stocks"),
+        ("thematic-screen", "Top-Scoring Stocks"),
         ("earnings-quality", "Further Checks"),
         ("watchlist-monitor", "Further Checks"),
     ],
@@ -107,6 +108,7 @@ def test_review_sections_use_neutral_headings(skill_root: str, name: str, headin
         "Replacement Candidates",
         "Sector Rotation Thesis",
         "Top Opportunities",
+        "Top Picks",
     ):
         assert old not in text
 
@@ -121,6 +123,16 @@ def test_review_lists_forbid_trades_and_sizes(skill_root: str, name: str, headin
     section = next(ln for ln in text.splitlines() if ln.startswith(f"- **{heading}**"))
     assert "Give no trade, target weight or trade size" in section
     assert "§12" in section
+
+
+@pytest.mark.parametrize("skill_root", SKILL_ROOTS)
+def test_pair_finder_presents_a_comparison(skill_root: str) -> None:
+    text = _read(f"{skill_root}/parallax-pair-finder/SKILL.md")
+    assert "#### 1. Closest Match" in text
+    # One line for each mode: suggestion and evaluate.
+    assert text.count("This is a comparison of exposures, not a trade idea.") == 2
+    assert "**Sizing**" not in text
+    assert "recommendation:" not in text
 
 
 @pytest.mark.parametrize("skill_root", SKILL_ROOTS)

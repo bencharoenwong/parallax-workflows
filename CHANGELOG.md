@@ -15,6 +15,7 @@ All notable changes to `parallax-workflows`. Dates in YYYY-MM-DD.
 - `/parallax-client-review`: Holdings for Review replaces Recommended Actions. Neutral status labels, already used under `audience=client_safe`, now apply in every audience mode. `action_labels=plain` is still accepted and changes nothing.
 - `/parallax-scenario-analysis`: Holdings to Review replaces Action Analysis. It shows how the scenario reaches each holding and gives no trade or target weight. Names for Comparison replaces Replacement Candidates and appears only on request.
 - `/parallax-morning-brief`: Items to Review replaces Action Items, ordered by the number of flags on each holding. `/parallax-country-deep-dive`: Top-Scoring Stocks replaces Top Opportunities. `/parallax-earnings-quality` and `/parallax-watchlist-monitor`: Further Checks replaces Recommended Actions.
+- `/parallax-pair-finder`: Closest Match replaces Verdict and states that the result is a comparison, not a trade idea. Hedge ratios replaces Sizing. `/parallax-thematic-screen`: Top-Scoring Stocks replaces Top Picks.
 - `/parallax-portfolio-checkup`, `/parallax-country-deep-dive`, `/parallax-ai-soros` and `/parallax-thematic-screen` describe their output as questions or screening results.
 - The AI disclosure says "conclusions" where it said "recommendations".
 

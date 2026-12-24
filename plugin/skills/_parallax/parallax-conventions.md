@@ -197,7 +197,7 @@ Batch C (after B):    get_assessment (synthesis prompt with all data)
 
 ## 3.1 Concurrent Annotation Pattern
 
-When a skill produces a ranked output (e.g., Top Picks) and also needs to attach annotations derived from rank inputs or from fetches keyed on them (e.g., macro tags, regime classification), the annotation step **must run concurrently with downstream consumers of the rank, never gate them**.
+When a skill produces a ranked output (e.g., Top-Scoring Stocks) and also needs to attach annotations derived from rank inputs or from fetches keyed on them (e.g., macro tags, regime classification), the annotation step **must run concurrently with downstream consumers of the rank, never gate them**.
 
 **Reference implementation:** `thematic-screen/SKILL.md` Phase C1.5.
 

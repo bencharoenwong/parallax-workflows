@@ -172,7 +172,7 @@ SKILL_ANCHORS: dict[str, list[str]] = {
         _branding("event review"),
     ],
     "pair-finder": [
-        r"^\s{0,3}(?:#{1,4}\s*.*\b|\*\*\s*)(?:verdict|top pair|pair finder)",
+        r"^\s{0,3}(?:#{1,4}\s*.*\b|\*\*\s*)(?:closest match|pair finder)",
         r"^\s{0,3}(?:[-*]\s*)?\*\*\s*pair\s*(?::\*\*|\*\*\s*:)",
         _branding("pair finder"),
     ],

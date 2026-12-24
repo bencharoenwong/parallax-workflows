@@ -134,7 +134,7 @@ The entire final message is that command's stdout (or, on a HALT, exactly the ga
 
 ## Output Format
 
-**Begin the response immediately with the rendered report — no preamble.** In suggestion mode the first expected line is `#### 1. Verdict` (or the HARD HALT message); in evaluate mode it is the **Pair** line; the House View Preamble / Branding Header precede either when active.
+**Begin the response immediately with the rendered report — no preamble.** In suggestion mode the first expected line is `#### 1. Closest Match` (or the HARD HALT message); in evaluate mode it is the **Pair** line; the House View Preamble / Branding Header precede either when active.
 
 **House View Preamble** (only if view active) — render per loader.md §5 rule 1 at the very top, before the mode-specific output. Per loader.md §5.1.
 
@@ -142,13 +142,15 @@ The entire final message is that command's stdout (or, on a HALT, exactly the ga
 
 ### Suggestion mode (Mode 1 / Mode 2)
 
-Tiered: verdict → comparison table → per-pair detail.
+Tiered: closest match → comparison table → per-pair detail.
 
-#### 1. Verdict (top of output)
+#### 1. Closest Match (top of output)
 
-One-line ranked recommendation:
+One line naming the candidate that ranks first on the numbers, then the fixed line below it:
 
-> **Top pair: `<long>` / `<short>` (rank 1 of N).** Cleanest residual: `<one-line idiosyncratic thesis>`. Same reported sector `<sector>` (economic/portfolio neutrality not established); net factor tilt: `<top-2 factor residuals>`.
+> **Closest match on the numbers: `<long>` / `<short>` (rank 1 of N).** Cleanest residual: `<one-line idiosyncratic thesis>`. Same reported sector `<sector>` (economic/portfolio neutrality not established); net factor tilt: `<top-2 factor residuals>`.
+>
+> This is a comparison of exposures, not a trade idea.
 
 If only one candidate viable (e.g., others lacked beta history): say so explicitly.
 
@@ -169,7 +171,7 @@ For each candidate, render:
 - **Net factor scores**: 5-pillar table (long − short for each)
 - **Sector / domicile residual**: "Both legs report `<sector>` / `<industry>` / `<market>`" when verified labels match; matching labels do not establish economic neutrality.
 - **Macro residual**: from `macro_analyst` — primary market regime stance. A shared country stance does not prove that market or macro exposure cancels. Dollar-neutral 1:1 is not market-neutral: under `--no-beta`, market-beta exposure is unassessed; never claim it is hedged or largely nets out.
-- **Sizing**:
+- **Hedge ratios** (arithmetic, never a suggested position size):
   - Dollar-neutral: 1:1 notional
   - Beta-neutral: `<ratio>` dollars short per dollar long (β_long / β_short = `<num>`)
 - **Idiosyncratic thesis residual**: 1-2 sentence narrative — "After this pair, you are net long `<top factor>` and `<sector/macro>`; the bet is `<plain English>`."
@@ -190,11 +192,11 @@ Single-pair report — no comparison table:
 - **Sector residual** (== 0 if same sector, else "cross-sector exposure: `<long_sector>` long / `<short_sector>` short")
 - **Domicile / currency residual** (same domicile only when verified markets agree; list verified currencies separately, marking unknowns; same market never proves currency-neutrality)
 - **Macro residual** (per-leg regime stance + delta if cross-market)
-- **Sizing**: dollar-neutral and beta-neutral
+- **Hedge ratios**: dollar-neutral and beta-neutral (arithmetic, never a suggested position size)
 - **Idiosyncratic thesis residual** (1-2 sentences)
 - **(`--with-history`)** Synthetic spread history (helper basis and actual dates)
 - **Score comparability flag** (always render — same_universe or cross_universe)
-- Liquidity disclaimer + standard disclaimer
+- The line `This is a comparison of exposures, not a trade idea.`, then the liquidity disclaimer and the standard disclaimer
 
 ### About This Report (always present, bottom of output)
 
@@ -213,7 +215,7 @@ One line stating branding state per integration-pattern.md §7 markdown column (
 
 ## Done when
 
-- First line is the House View Preamble, the Branding Header, or the mode's first section (`#### 1. Verdict` in suggestion mode; the Pair line in evaluate mode).
+- First line is the House View Preamble, the Branding Header, or the mode's first section (`#### 1. Closest Match` in suggestion mode; the Pair line in evaluate mode).
 - No beta-neutral ratio rendered unless the benchmark series passed the gate; every degraded pair says why.
 - Score-comparability flag and liquidity caveat present; when a view is active, the `view_status` banner appears verbatim and the audit entry is appended once.
 - The render gate ran and the reply is its stdout (or the §14.3 note is present in About This Report).

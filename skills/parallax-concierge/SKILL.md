@@ -79,7 +79,7 @@ Route based on their answer (this table is internal routing — don't show it to
 
 | If they say… | Run |
 |---|---|
-| Quick read / buy-or-not question | `/parallax-stock-review` |
+| Quick read on a stock | `/parallax-stock-review` |
 | Deep dive / full analysis | `/parallax-deep-dive` |
 | Due diligence / research report | `/parallax-due-diligence` |
 | Earnings / accruals / red flags | `/parallax-earnings-quality` |

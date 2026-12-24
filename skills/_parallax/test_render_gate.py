@@ -191,7 +191,7 @@ FIRST_SECTION = {
     "country-deep-dive": "## Country Overview",
     "halal-screen": "## Screening Criteria",
     "scenario-analysis": "## Scenario Summary",
-    "pair-finder": "#### 1. Verdict",
+    "pair-finder": "#### 1. Closest Match",
     "stress-test-thesis": "## TL;DR",
 }
 

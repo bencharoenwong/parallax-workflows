@@ -296,7 +296,7 @@ Active view is consumed by: `parallax-portfolio-builder`, `parallax-rebalance`, 
 |---|---|
 | `/parallax-macro-outlook "United States"` | Regime, macro analysis, factor implications |
 | `/parallax-country-deep-dive Japan` | Macro environment and top-scoring stocks |
-| `/parallax-thematic-screen "AI infrastructure"` (or `"trade ideas around energy transition"`, optionally with `--no-macro`) | Discover stocks by theme; optional macro + regime-signal overlay |
+| `/parallax-thematic-screen "AI infrastructure"` (or `"stocks linked to energy transition"`, optionally with `--no-macro`) | Discover stocks by theme; optional macro + regime-signal overlay |
 | `/parallax-weekly-themes markets=US,JP,TW` | Leading and lagging theme per market this week, cross-market themes of the week, divergences |
 | `/parallax-portfolio-builder "defensive dividend Asian equities"` | Build allocation from thesis |
 | `/parallax-watchlist-monitor AAPL.O MSFT.O NVDA.O` | Flag score changes across a list |

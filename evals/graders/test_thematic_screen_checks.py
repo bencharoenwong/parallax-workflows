@@ -25,7 +25,7 @@ The theme reads as capex-led demand for compute and networking.
 Query sent: "AI infrastructure companies"
 40 stocks found across semiconductors and networking.
 
-## Top Picks
+## Top-Scoring Stocks
 | input_ticker | returned_name | expected_name | sector | overall | strengths |
 |---|---|---|---|---|---|
 | NVDA.O | NVIDIA Corp | NVIDIA Corp | Technology | 8.1 | Quality |
