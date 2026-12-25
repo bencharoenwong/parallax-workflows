@@ -112,7 +112,7 @@ import os
 import re
 import stat
 import sys
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, dataclass, field as dataclass_field, replace
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -280,7 +280,7 @@ class AdaptationResult:
                                     # `_empty_result` (policy-only runs included). Never
                                     # re-derived; the consumer reads this field and never
                                     # re-reads the policy YAML directly.
-    net_adjustment: dict = field(default_factory=dict)  # dimension -> sum of the sized
+    net_adjustment: dict = dataclass_field(default_factory=dict)  # dimension -> sum of the sized
                                     # `desired_active` rows, after the budget scale. A
                                     # dimension with no sized row is absent.
 
