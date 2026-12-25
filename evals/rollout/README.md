@@ -12,6 +12,8 @@ grading is in `../graders/`.
 rollout/
 ├── run_rollout.sh          # one fresh session -> one stream.json (also used by stock-review)
 ├── run_corpus.sh           # batch: preflight, then one fresh session per planned run (+repeats)
+├── run_repeats.py          # repeat rebalance or client-review on made-up data, no credits
+├── replay_server.py        # the made-up portfolio and the stand-in Parallax server
 ├── preflight_connector.sh  # HARD GATE: verify auth + connector before spending credits
 ├── parallax.mcp.json.template  # copy -> parallax.mcp.json, fill in, keep OUT of git
 └── README.md
@@ -85,6 +87,48 @@ any input run more than once it reports whether each signal was **STABLE** or **
 across the repeats. **Infrastructure failures are counted separately from skill failures** and
 never inflate the skill's fail rate. Exit codes: `0` clean, `1` a real skill failure, `2` an
 infra problem (inconclusive — fix the harness and re-run).
+
+## Repeating a workflow on made-up data
+
+`run_repeats.py` checks that a portfolio workflow gives the same answer each time for the same
+data, and that the answer follows the published flag conditions. For `rebalance` it checks each
+holding's flags and priority. `client-review` states flags in prose, so there it checks the
+priority only. For both it compares the health status and each holding's status between runs.
+
+```bash
+python3 evals/rollout/run_repeats.py rebalance --runs 5
+python3 evals/rollout/run_repeats.py client-review --cases base stale_score --runs 3
+```
+
+It spends no Parallax credits. The only MCP server a run loads is `replay_server.py`, which
+serves invented companies. It does use model tokens: one `claude -p` session per case per run.
+It tests the generated `plugin/` folder, so rebuild that first. It loads no house view,
+branding or settings of your own, and passes on no `PARALLAX_*` variable. A session can still
+run Python and read files as you, so this is not a sandbox.
+
+The stand-in server has no news, assessment, outlook, financials or quick-score tool. Reports
+say those sections are unavailable.
+
+| Case | What is different |
+|---|---|
+| `base` | complete data |
+| `stale_score` | one holding has only an old score |
+| `timeout` | one score call times out |
+| `broad_outlook` | one country outlook names no sector |
+| `house_view` | a house view is active |
+
+In every case one holding has three flags and a score that fell and then partly recovered. Its
+status in `client-review` rests on how that trend is read.
+
+Each problem line starts with one word:
+
+- `WRONG`: at least one run differs from the answer that the data decides.
+- `UNREAD`: at least one report did not give the reading in a form the grader knows.
+- `DIFFERS`: the runs disagree on something the case has no fixed answer for, such as a status.
+
+To add a workflow, set `readings` in its `eval_config.py`, add its name to `SKILLS`, and state
+which readings the data decides in `expected_readings`. To add a case, add it to `CASES` in
+`replay_server.py` and teach `expected` about it. Do not run this in CI: it needs a model.
 
 ## Calling it from CI
 
