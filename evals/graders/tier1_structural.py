@@ -69,7 +69,7 @@ _TRADE_VERB = re.compile(
     r"(?:e|es|ed|s|ing|med|ming|ted|ting)?|sold|hold"
     r"|increase(?!\s+in\b(?![^|\n]{0,40}\bto\s+\d+(?:\.\d+)?\s*%))|increasing|rotat(?:e|ing)"
     r"|tak(?:e|ing)\s+(?:some\s+)?profits?"
-    r"|(?<!rate )cut(?!\s+(?:guidance|rates|costs|its|their)\b)(?:ting)?(?=\s+(?:back|your|the\s+(?:position|holding)|it(?!\s+close)"
+    r"|(?<!rate )cut(?!\s+(?:guidance|rates|costs|its|their|from)\b)(?:ting)?(?=\s+(?:back|your|the\s+(?:position|holding)|it(?!\s+close)"
     r"|\W{0,2}[a-z0-9]{1,6}\.[a-z]{1,2})\b|\s[^|\n]{0,40}\bto\s+\d+(?:\.\d+)?\s*%))\b",
     re.I,
 )
@@ -79,7 +79,7 @@ _NEGATED = re.compile(
     r"\b(?:(?:not|never)\s+(?:advice|an instruction|a recommendation)"
     r"|(?:does|do) not (?:tell|recommend))\b"
     r"(?:(?!,?\s+(?:but|so|yet|however|instead)\b)[^.;|\n])*"
-    r"|[\"“]reduce concentration\b[^\"”\n]*[\"”]",
+    r"|[\"“]reduce concentration\b(?:(?!\b(?:trim|sell|exit|cut)|\d|\b[a-z0-9]{1,6}\.[a-z]{1,2}\b)[^\"”\n])*[\"”]",
     re.I,
 )
 

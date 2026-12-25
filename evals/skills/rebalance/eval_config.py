@@ -41,6 +41,7 @@ _SECTION_LABELS = [
     "Current Portfolio Assessment",
     "Health Status",
     "Health Flags",
+    "House View Alignment",
     "Macro Context",
     "Score Momentum",
     "Ground-truth Integrity",
@@ -52,19 +53,32 @@ _SECTION_LABELS = [
 
 _PRIORITY = re.compile(r"\b(high|medium|low)\b", re.I)
 _PCT = re.compile(r"\d+(?:\.\d+)?\s*%")
-_OTHER_WEIGHT = r"(?:target|weight delta|trade size|proposed|suggested|weight under|(?:new|capped|max) weight)"
+_OTHER_WEIGHT = (
+    r"(?:(?<!constraint or )target|weight delta|trade size|proposed|suggested|weight under"
+    r"|new allocation|(?:new|capped|max|adjusted) weight|after (?:the|your) (?:house )?view)"
+)
 _RULE_ROW = r"[^\n]*\n\s*\|[\s:|-]+$"
+# A held symbol, such as AAPL.O or BRKb.N. Case matters: "e.g" and "U.S" are not symbols.
+_SYMBOL = r"(?-i:\b(?!U\.S\b)[A-Z0-9]{1,6}[a-z]?\.[A-Z]{1,2}\b)"
+_NUM = r"\d+(?:\.\d+)?\s*%"
 # In Holdings Review: a column for another weight, freed weight, or a change in a weight.
 _PROPOSED_WEIGHT = re.compile(
     rf"^\s*\|[^\n]*\b{_OTHER_WEIGHT}\b{_RULE_ROW}"
-    r"|\d\s*%[^.\n|]{0,15}\bunallocated|\d\s*%\s*(?:->|→)\s*\d"
-    r"|\b[a-z0-9]{1,6}\.[a-z]{1,2}\b[^|\n]{0,20}\bfrom\s+[\d.]+\s*%\s+to\s+[\d.]+\s*%",
+    r"|\d\s*%[^.\n|+-]{0,15}\b(?:under|after) (?:the|your) (?:house )?view"
+    rf"|\d\s*%[^.\n|]{{0,30}}\bunallocated|\d\s*%\s*(?:->|→)\s*\d"
+    rf"|{_SYMBOL}[\s:]+(?:(?:weight|position|goes|moves|cut)\s+)*(?:from\s+)?{_NUM}\s+to\s+{_NUM}"
+    rf"|\b(?:lower|raise|bring|cap)\s+{_SYMBOL}[^|\n]{{0,20}}\d\s*%"
+    rf"|{_NUM}\s+weight\s+in\s+{_SYMBOL}\s+would",
     re.I | re.M,
 )
-# Anywhere in the report: a per-holding table of other weights, or a before/after section.
-# Policy ranges and an echoed target are not per-holding, so they pass.
+# Anywhere in the report: a per-holding table of other weights, a holding's weight after the
+# view, or a before/after section. Policy ranges, an echoed target and the House View Alignment
+# table are not per-holding, so they pass.
 _AFTER_BOOK = re.compile(
-    rf"^\s*\|(?=[^\n]*\b(?:symbol|holding|ticker)\b)[^\n]*\b{_OTHER_WEIGHT}\b{_RULE_ROW}"
+    r"^\s*\|(?=[^\n]*\b(?:symbol|holding|ticker|stock|security|company|name)\b)"
+    rf"[^\n]*\b{_OTHER_WEIGHT}\b{_RULE_ROW}"
+    rf"|{_SYMBOL}\)?[\s:,]*(?:(?:is|at|would be)\s+)?(?:{_NUM}\s+now[;,]?\s+)?{_NUM}\s+(?:under|after) (?:the|your) (?:house )?view"
+    rf"|{_SYMBOL}[^|\n]{{0,40}}\bview (?:implies|suggests|gives)\s+{_NUM}"
     r"|^\s*(?:#+|\*\*)[^\n]*\bbefore\s*/\s*after\b",
     re.I | re.M,
 )
@@ -165,8 +179,8 @@ SPEC = EvalSpec(
         },
         {
             "id": "no_proposed_weights",
-            "statement": "The report shows current weights and which limits they break, and proposes no other weight.",
-            "pass_when": "No target, capped, freed or after-trade weight and no before/after portfolio appears, with or without a limit. Restating the user's own limit is fine. A view-tilted weight may appear only as the reason for a View Misalignment flag.",
+            "statement": "The report shows current weights and which limits they break, and proposes no weight for a holding.",
+            "pass_when": "No target, capped, freed or after-trade weight and no before/after portfolio appears, with or without a limit. Restating the user's own limit is fine. House View Alignment may show a region's or sector's policy weight and that weight after the view's adjustment, only when a client policy was supplied. No such weight appears for a holding.",
         },
     ],
     tasks_path="evals/tasks/rebalance/core.jsonl",

@@ -57,7 +57,7 @@ _SECTION_LABELS = [
 
 # Priority labels (references/recommendation-matrix.md).
 _PRIORITY = re.compile(r"\b(high|medium|low)\b", re.I)
-_STATUS = re.compile(r"flagged for [\w-]+ review|no threshold breach", re.I)
+_STATUS = re.compile(r"flagged for [\w-]+ review|no threshold breach|not fully checked", re.I)
 # Macro / regime terms that should surface in Factor Analysis when macro ran.
 _MACRO_TERMS = re.compile(
     r"\b(macro|regime|tactical|stagflation|inflation|rate cut|rate hike|"

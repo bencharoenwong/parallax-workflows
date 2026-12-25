@@ -12,6 +12,8 @@ Computes stages S0-S2 for an optional client policy supplied at invocation:
     S2  Tactical sizing. `desired_active = (tilt / 2) * k * room` in the tilt
         direction, one common budget scale when the total exceeds
         `max_total_tilt`, and a closed five-value alignment verdict.
+        `projected_target = policy + desired_active` after that scale: the base
+        weight plus the view's adjustment, independent of the current weight.
 
 Why this exists separately from `policy-loader.md`:
 the allocation arithmetic and the threshold comparisons must be identical
@@ -90,7 +92,10 @@ payload that parses but is not a JSON object (an operator mistake, not data).
 
 Produced from the loaded house view after the `loader.md` §3 alias collapse.
 Factors, styles, and themes are deliberately absent: they are tactical-only and
-never enter band math.
+never enter band math. Every other top-level key is rejected, and each tilt must be a whole number from
+-2 to +2: at the CLI a violation exits 2 and names each one. Called as a library
+the helper proceeds WITHOUT the view and discloses one `invalid_view_tilts` Data
+Quality row per violation. A 0 is the same as no tilt.
 
 Row order is deterministic: dimensions in `DIMENSIONS` order, then segments in
 policy declaration order within each dimension.
@@ -131,6 +136,9 @@ SUM_TOLERANCE = 1e-6
 # country prefix, nine alphanumerics, one check digit. Used only to recognize
 # which `prohibited_products` entries need an `isin` on the holding to match.
 ISIN_PATTERN = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}[0-9]$")
+# A symbol, a period and an exchange suffix, as a RIC is written. Free text that
+# contains a period ("U.S. tobacco", "Reg.S") does not match.
+RIC_PATTERN = re.compile(r"^(?!U\.S$)[A-Z0-9_^=][A-Z0-9_^=-]*[a-z]?\.[A-Z]{1,4}$")
 
 # Segment key sets, verbatim from `house-view/schema.yaml`. `code_list` on a
 # dimension names which of these the segment keys must come from.
@@ -226,6 +234,7 @@ class TaaRow:
     budget_scale: float            # 1.0 when no cap fired
     semantics: str                 # policy|multiplier_fallback
     alignment: str                 # aligned|opposed|capped_by_band|no_view|not_evaluable
+    projected_target: float | None = None   # policy + capped desired_active; None when not sized
 
 
 @dataclass(frozen=True)
@@ -245,7 +254,8 @@ class DataQualityRow:
                        # te_budget_not_evaluated|position_cap_not_evaluated|
                        # missing_bands|unknown_segment_key|
                        # ambiguous_broad_tilt|invalid_exposures|
-                       # hard_constraint_not_checkable|off_policy_exposure
+                       # hard_constraint_not_checkable|off_policy_exposure|
+                       # tilt_without_policy_weight
     detail: str
 
 
@@ -280,8 +290,8 @@ class AdaptationResult:
 # --------------------------------------------------------------------------
 
 def _is_number(v: Any) -> bool:
-    """True for a real int/float. Bools are excluded: `True` is an int in Python."""
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
+    """True for a finite int/float. Bools are excluded: `True` is an int in Python."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
 def _parse_date(s: Any) -> date | None:
@@ -308,7 +318,7 @@ def _budget(sum_abs_desired: float, max_total_tilt: Any, cap_applied: bool, scal
 
 def _finite_weight(value: Any) -> bool:
     """True for a real, finite number in [0, 1]. NaN and infinities are excluded."""
-    return _is_number(value) and math.isfinite(float(value)) and 0.0 <= float(value) <= 1.0
+    return _is_number(value) and 0.0 <= float(value) <= 1.0
 
 
 def validate_exposures(exposures: Any) -> list[str]:
@@ -410,10 +420,44 @@ def validate_exposures(exposures: Any) -> list[str]:
             if not isinstance(entry, dict):
                 violations.append(f"holdings[{index}]: entry is not a mapping")
                 continue
+            if not isinstance(entry.get("symbol"), str) or not entry["symbol"].strip():
+                violations.append(f"holdings[{index}].symbol: missing or not text; the holding "
+                                  "cannot be matched against an exclusion or a prohibition")
             if not _finite_weight(entry.get("weight")):
                 violations.append(
                     f"holdings[{index}].weight: {entry.get('weight')!r} is not a finite number "
                     "in [0, 1]")
+    return violations
+
+
+def validate_view_tilts(view_tilts: Any) -> list[str]:
+    """Check a `--view-tilts` payload against the pinned contract.
+
+    A misspelled section, a text tilt or a value outside -2 to +2 would otherwise
+    read as "no view" and drop an active house view without a word. An unknown
+    region or sector KEY is not a violation: it has no policy weight and is
+    disclosed as `tilt_without_policy_weight`.
+    """
+    if not isinstance(view_tilts, dict):
+        return ["view tilts payload is not a mapping"]
+    allowed = {*_TILT_SECTION.values(), "excludes"}
+    violations = [f"`{key}`: unknown key; expected one of {sorted(allowed)}"
+                  for key in view_tilts if key not in allowed]
+    for name in _TILT_SECTION.values():
+        section = view_tilts.get(name)
+        if section is None:
+            continue
+        if not isinstance(section, dict):
+            violations.append(f"`{name}` is not a mapping of key to tilt")
+            continue
+        for key, tilt in section.items():
+            if not _is_number(tilt) or tilt not in (-2, -1, 0, 1, 2):
+                violations.append(f"{name}.{key}: tilt {tilt!r} is not a whole number "
+                                  "from -2 to +2")
+    excludes = view_tilts.get("excludes")
+    if excludes is not None and (not isinstance(excludes, list)
+                                 or not all(isinstance(e, str) and e.strip() for e in excludes)):
+        violations.append("`excludes` is not a list of non-empty text entries")
     return violations
 
 
@@ -485,6 +529,9 @@ def validate_policy(policy: dict) -> list[PolicyError]:
     if not isinstance(overlay, dict):
         errors.append(PolicyError("mandate.tactical_overlay", "not a mapping"))
         overlay = {}
+    # `bool("false")` is True, so text here would leave a disabled overlay on.
+    if not isinstance(overlay.get("enabled"), (bool, type(None))):
+        errors.append(PolicyError("mandate.tactical_overlay.enabled", "must be true or false"))
     for field in ("max_total_tilt", "max_tracking_error"):
         value = overlay.get(field)
         if value is None:
@@ -496,6 +543,11 @@ def validate_policy(policy: dict) -> list[PolicyError]:
     prohibited = mandate.get("prohibited_products")
     if prohibited is not None and not isinstance(prohibited, list):
         errors.append(PolicyError("mandate.prohibited_products", "must be a sequence"))
+        prohibited = None
+    for index, entry in enumerate(prohibited or []):
+        if not isinstance(entry, str) or not entry.strip():
+            errors.append(PolicyError(f"mandate.prohibited_products[{index}]",
+                                      "must be non-empty text; the entry cannot be checked"))
 
     max_position_weight = mandate.get("max_position_weight")
     if max_position_weight is not None:
@@ -744,7 +796,11 @@ def normalize_to_sleeve(segments: dict, basis: str, equity_weight: float | None
 
 
 def _convert_bands(bands: dict, equity: float) -> dict:
-    """Divide every present band edge by the equity weight (the `total` basis divisor)."""
+    """Divide every present band edge by the equity weight (the `total` basis divisor).
+
+    An edge above the equity weight converts to more than the whole sleeve, so it
+    stops at 1.0. Otherwise the view's adjustment could be sized past 100%.
+    """
     out = {}
     for key, band in (bands or {}).items():
         if not isinstance(band, dict):
@@ -753,7 +809,7 @@ def _convert_bands(bands: dict, equity: float) -> dict:
         for edge in ("min", "max"):
             value = band.get(edge)
             if _is_number(value):
-                converted[edge] = float(value) / equity
+                converted[edge] = min(1.0, float(value) / equity)
         out[key] = converted
     return out
 
@@ -776,12 +832,13 @@ def band_status(current: float, policy: float,
 
     The order is binding. Breach runs first so a zero-width band
     (`policy == band_max`) cannot classify as near-edge while it is breaching.
+    A difference within `SUM_TOLERANCE` is rounding noise and is not a breach.
     """
     if band_min is None and band_max is None:
         return "no_bands"
-    if band_max is not None and current > band_max:
+    if band_max is not None and current - band_max > SUM_TOLERANCE:
         return "breach_high"
-    if band_min is not None and current < band_min:
+    if band_min is not None and band_min - current > SUM_TOLERANCE:
         return "breach_low"
     if band_max is not None:
         room_up = band_max - policy
@@ -803,10 +860,17 @@ def _distance_to_edge(current: float, band_min: float | None, band_max: float | 
 
 
 def _tilt_section(dimension: str, view_tilts: dict | None) -> dict:
+    """The nonzero tilts of one dimension.
+
+    The house-view template lists every key at 0 and an omitted key means 0, so a
+    0 is the same as no tilt and never cancels a broad tilt.
+    """
     if not isinstance(view_tilts, dict):
         return {}
     section = view_tilts.get(_TILT_SECTION.get(dimension, dimension)) or {}
-    return section if isinstance(section, dict) else {}
+    if not isinstance(section, dict):
+        return {}
+    return {key: tilt for key, tilt in section.items() if _is_number(tilt) and tilt != 0}
 
 
 def _broad_bucket_tilts(dimension: str, key: str, section: dict) -> list[tuple[str, int]]:
@@ -877,6 +941,8 @@ def compute_drift(segments: list[Segment], current_exposures: dict,
         raw = dim_exposures.get(segment.key)
         current = float(raw) if _is_number(raw) else 0.0
         drift = current - segment.policy
+        if abs(drift) < SUM_TOLERANCE:
+            drift = 0.0  # basis conversion leaves noise whose sign would read as a position
         status = band_status(current, segment.policy, segment.band_min, segment.band_max)
         tilt = resolve_tilt(segment.dimension, segment.key, view_tilts)
         if status in ("breach_high", "breach_low"):
@@ -1071,6 +1137,12 @@ def run_pipeline(policy: dict | None, exposures: dict | None,
                              _budget(0.0, None, False, 1.0), policy_hash, coverage)
 
     data_quality: list[DataQualityRow] = list(invalid_exposure_rows)
+    if view_tilts:
+        violations = validate_view_tilts(view_tilts)
+        data_quality.extend(DataQualityRow(kind="invalid_view_tilts", detail=v)
+                            for v in violations)
+        if violations:
+            view_tilts = {}
 
     review_due = _parse_date(metadata.get("review_due"))
     if review_due is not None and today > review_due:
@@ -1088,6 +1160,15 @@ def run_pipeline(policy: dict | None, exposures: dict | None,
             kind="te_budget_not_evaluated",
             detail=(f"max_tracking_error {max_tracking_error} is carried and validated but "
                     "NOT evaluated in Phase 1: there is no covariance input and no proxy."),
+        ))
+
+    unchecked = [key for key, band in (mandate.get("allocation_bands") or {}).items()
+                 if any(band.get(edge) is not None for edge in ("min", "max"))]
+    if unchecked:
+        data_quality.append(DataQualityRow(
+            kind="total_portfolio_range_not_evaluated",
+            detail=(f"the policy sets a total-portfolio range for {', '.join(unchecked)}; this "
+                    "helper works inside the equity sleeve and did not check it."),
         ))
 
     max_position_weight = mandate.get("max_position_weight")
@@ -1210,6 +1291,19 @@ def run_pipeline(policy: dict | None, exposures: dict | None,
 
     data_quality.extend(_off_policy_rows(covered, policy_keys, current_exposures))
 
+    policy_segments = segments
+    for dim_name in covered:
+        if current_exposures.get(dim_name):
+            continue
+        # A segment absent from a measured dimension is held at 0%. A dimension
+        # with no weights at all was not measured, and 0% would be a false breach.
+        data_quality.append(DataQualityRow(
+            kind="dimension_not_measured",
+            detail=(f"{dim_name}: no holding weights were supplied for this dimension, so its "
+                    "policy ranges and view tilts were not checked."),
+        ))
+        segments = [s for s in segments if s.dimension != dim_name]
+
     drift = compute_drift(segments, current_exposures, view_tilts)
     status_by_key = {(r.dimension, r.key): r.band_status for r in drift}
 
@@ -1267,6 +1361,13 @@ def run_pipeline(policy: dict | None, exposures: dict | None,
                 sum(abs(r.desired_active) for r in taa if r.desired_active is not None),
                 max_total_tilt, cap_applied, scale)
 
+        policy_weight = {(s.dimension, s.key): s.policy for s in segments}
+        taa = [r if r.desired_active is None
+               else replace(r, projected_target=policy_weight[(r.dimension, r.key)]
+                            + r.desired_active)
+               for r in taa]
+        data_quality.extend(_unused_tilt_rows(policy_segments, view_tilts))
+
     conflicts = _collect_conflicts(policy, exposures, view_tilts, segments, taa, status_by_key)
     data_quality.extend(_not_checkable_rows(policy, exposures, view_tilts))
 
@@ -1317,20 +1418,65 @@ def _off_policy_rows(covered: list[str], policy_keys: dict[str, set],
     return rows
 
 
+def _unused_tilt_rows(segments: list[Segment], view_tilts: dict) -> list[DataQualityRow]:
+    """Disclose each nonzero view tilt that no policy segment carries.
+
+    Without a policy weight there is no base to adjust, so the tilt has a
+    direction and no size. A broad tilt counts as used when a member segment has
+    no tilt of its own; two disagreeing broad tilts are already disclosed as
+    `ambiguous_broad_tilt`.
+    """
+    rows: list[DataQualityRow] = []
+    for dimension in DIMENSIONS:
+        section = _tilt_section(dimension, view_tilts)
+        keys = {s.key for s in segments if s.dimension == dimension}
+        used = keys | {bucket for key in keys if key not in section
+                       for bucket, _ in _broad_bucket_tilts(dimension, key, section)}
+        for key, tilt in section.items():
+            if key not in used:
+                rows.append(DataQualityRow(
+                    kind="tilt_without_policy_weight",
+                    detail=(f"the view tilts {dimension} {key} by {int(tilt):+d}, and the policy "
+                            "gives no weight for it; there is no base, so no adjusted weight."),
+                ))
+    return rows
+
+
+def _resembles(entry: str, symbol: str) -> bool:
+    """True when a prohibited entry may name a held symbol without equalling it.
+
+    Covers a plain ticker (`AAPL`), another exchange (`AAPL.OQ`), and a share
+    class written another way (`BRK.B`, `BRK-B`), against `AAPL.O` or `BRKb.N`.
+    """
+    def key(text: str) -> str:
+        return re.sub(r"[.\-/ ]", "", text).upper().lstrip("0")
+
+    if entry.lower() == symbol.lower():
+        return False
+    names = {key(entry)}
+    if RIC_PATTERN.match(entry):
+        names.add(key(entry.rpartition(".")[0]))
+    return key(symbol.rpartition(".")[0] or symbol) in names
+
+
 def _not_checkable_rows(policy: dict, exposures: dict,
                         view_tilts: dict) -> list[DataQualityRow]:
     """Disclose hard constraints the helper cannot classify or cannot fully match.
 
     An empty Conflicts table means "checked clean" only when no row from here is
-    present. Two classes are disclosed:
+    present. Four classes are disclosed:
 
       a. a view exclude entry that is neither a known region key, nor a known
          sector key, nor a holding symbol — a theme or category the helper has
          no field to match against;
       b. an ISIN-shaped `prohibited_products` entry while one or more holdings
-         carry no `isin`, so the match ran on partial identifiers.
+         carry no `isin`, so the match ran on partial identifiers;
+      c. a `prohibited_products` entry that is neither a RIC nor an ISIN, such as
+         a product type, and resembles no held symbol;
+      d. a prohibition that resembles a held symbol without equalling it: a plain
+         ticker, another exchange, or a share class written another way.
 
-    Both are silent-miss classes, never precedence collisions, so they render in
+    All are silent-miss classes, never precedence collisions, so they render in
     Policy Data Quality rather than as `conflicts[]` rows.
     """
     holdings = [h for h in ((exposures or {}).get("holdings") or []) if isinstance(h, dict)]
@@ -1366,6 +1512,27 @@ def _not_checkable_rows(policy: dict, exposures: dict,
                     f"{'y is' if len(isin_shaped) == 1 else 'ies are'} ISIN-shaped while "
                     f"{len(without_isin)} holding(s) carry no `isin` field; the prohibition "
                     "check ran on incomplete ISIN coverage and cannot clear those holdings."),
+        ))
+    held = [h["symbol"].strip() for h in holdings if isinstance(h.get("symbol"), str)]
+    unrecognized = []
+    for entry in (p.strip() for p in prohibited if p not in isin_shaped):
+        similar = [symbol for symbol in held if _resembles(entry, symbol)]
+        if similar:
+            rows.append(DataQualityRow(
+                kind="hard_constraint_not_checkable",
+                detail=(f"prohibited entry {entry} resembles the held symbol "
+                        f"{', '.join(similar)} and does not match it exactly, so it was not "
+                        "checked for that holding. Naming the security by ISIN in the policy "
+                        "settles it."),
+            ))
+        elif entry.lower() not in symbols and not RIC_PATTERN.match(entry):
+            unrecognized.append(entry)
+    if unrecognized:
+        rows.append(DataQualityRow(
+            kind="hard_constraint_not_checkable",
+            detail=(f"prohibited entries {sorted(unrecognized)} are neither a RIC nor an ISIN, so "
+                    "no holding was matched against them. An empty Conflicts table does not "
+                    "clear them."),
         ))
     return rows
 
@@ -1431,9 +1598,7 @@ def _collect_conflicts(policy: dict, exposures: dict, view_tilts: dict,
             "band_min": segment.band_min,
             "band_max": segment.band_max,
             "desired_active": row.desired_active,
-            # Display only: the policy-relative target expressed as an exposure.
-            "projected_target": (segment.policy + row.desired_active
-                                 if row.desired_active is not None else None),
+            "projected_target": row.projected_target,
             "reason": "; ".join(reasons),
         }))
 
@@ -1540,8 +1705,10 @@ def _render_text(result: AdaptationResult) -> str:
                      f"policy={row.policy:.4f} drift={row.drift:+.4f} [{row.band_status}]")
     for row in result.taa:
         desired = "n/a" if row.desired_active is None else f"{row.desired_active:+.4f}"
+        target = "n/a" if row.projected_target is None else f"{row.projected_target:.4f}"
         lines.append(f"  taa   {row.dimension}.{row.key}: tilt={row.tilt:+d} "
-                     f"desired_active={desired} {row.alignment} ({row.semantics})")
+                     f"desired_active={desired} projected_target={target} "
+                     f"{row.alignment} ({row.semantics})")
     for conflict in result.conflicts:
         lines.append(f"  conflict {conflict.kind}: {conflict.detail}")
     for row in result.data_quality:
@@ -1650,6 +1817,13 @@ def main(argv: list[str] | None = None) -> int:
         if not isinstance(view_tilts, dict):
             print(f"error: view tilts {args.view_tilts} must be a JSON object, got "
                   f"{type(view_tilts).__name__}", file=sys.stderr)
+            return 2
+        violations = validate_view_tilts(view_tilts)
+        if violations:
+            print(f"error: view tilts {args.view_tilts} violate the pinned payload contract:",
+                  file=sys.stderr)
+            for violation in violations:
+                print(f"  - {violation}", file=sys.stderr)
             return 2
 
     today = None

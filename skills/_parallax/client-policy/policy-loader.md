@@ -28,7 +28,7 @@ Shell out to `_parallax/client-policy/adaptation.py`; never validate in prose. E
 
 **Two-class error model (binding).** Every `PolicyError` carries a `severity` of `blocking` or `dimension`:
 
-- **Blocking** — a structural failure (`mandate` or `sub_allocations.dimensions` not a mapping, wrong `schema_version`), a non-numeric or out-of-range weight, a band with `min > max`, a policy weight lying outside its own band, a dimension weight-sum violation, or an unrecognized or absent `code_list` on a dimension. A blocking error puts the **whole policy** on tier `no_policy`: nothing applies, no dimension partially computes.
+- **Blocking** — a structural failure (`mandate` or `sub_allocations.dimensions` not a mapping, wrong `schema_version`), a non-numeric or out-of-range weight or limit, a `prohibited_products` entry that is not text, a `tactical_overlay.enabled` that is not true or false, a band with `min > max`, a policy weight lying outside its own band, a dimension weight-sum violation, or an unrecognized or absent `code_list` on a dimension. A blocking error puts the **whole policy** on tier `no_policy`: nothing applies, no dimension partially computes.
 - **Dimension** — a missing `basis`, or `basis: total` without a usable `strategic_allocation.equity`. A dimension-scoped error drops **only that dimension** to `multiplier_fallback`; every other covered dimension proceeds normally.
 
 The two classes never overlap and the tier resolution never mixes them: any blocking error anywhere in the document forces `no_policy` regardless of how many dimension-scoped errors also exist; with zero blocking errors, dimension-scoped errors are partitioned per dimension per the fallback ladder in §4.
@@ -57,6 +57,8 @@ Failure-handling table, in the shape of `loader.md:51-59`. The two `validate_pol
 The house view loads per `_parallax/house-view/loader.md`, unchanged.
 
 Holdings map to region by RIC suffix per `_parallax/parallax-conventions.md` §1. Holdings map to sector from `analyze_portfolio`'s `sector_allocation` block (client-review already calls `analyze_portfolio` in its Batch A parallel block), with `get_peer_snapshot` / `get_company_info` as a per-holding backstop. An unmapped holding produces an `unmapped_holding` Data Quality row and is excluded from that dimension's denominator; the exclusion is disclosed. All weights convert to sleeve basis; every conversion is disclosed as a `basis_converted` row.
+
+**Region key.** Give each holding one region key. Use the most specific key that the policy declares: its market (`switzerland`) when declared, otherwise a declared broad region that contains the market (`europe`). When two declared broad regions contain it, use the first in the policy and disclose the choice. When the policy declares neither, use the market. Use the same key in `dimensions` and in `holdings`.
 
 **Classification basis (binding disclosure).** Region is classified by listing venue (the RIC suffix), not by issuer domicile or economic exposure; ADR and fund look-through is not applied in phase 1. The rendered output states this basis (§7.4).
 
@@ -91,6 +93,8 @@ Holdings map to region by RIC suffix per `_parallax/parallax-conventions.md` §1
 {"regions": {"us": 1, "japan": -1}, "sectors": {"information_technology": -2},
  "excludes": ["tobacco", "GAZP.MM", "russia"]}
 ```
+
+Every other top-level key is rejected, and each tilt must be a whole number from -2 to +2: at the CLI a violation exits 2 and names each one. Called as a library the helper proceeds WITHOUT the view and discloses one `invalid_view_tilts` Data Quality row per violation. A 0 is the same as no tilt.
 
 ---
 
@@ -137,10 +141,12 @@ Precedence: excludes and prohibited products outrank bands and user constraints,
 - `exclude_vs_holding` — a holding whose symbol, region, or sector matches a view-tilts excludes entry.
 - `prohibited_vs_holding` — a holding whose `symbol` **or** optional `isin` matches `mandate.prohibited_products`. Both sides normalize to upper case before comparison; `detail.matched_on` names which identifier matched.
 
-**What the helper cannot match (binding).** Two hard-constraint classes have no field to match against, so they are disclosed rather than silently missed, as `hard_constraint_not_checkable` Data Quality rows (§7.4):
+**What the helper cannot match (binding).** Four hard-constraint classes have no field to match against, so they are disclosed rather than silently missed, as `hard_constraint_not_checkable` Data Quality rows (§7.4):
 
 - a view exclude entry that is neither a known region key, nor a known sector key, nor a held symbol — a theme or category entry. Theme-class excludes are enforced by the house-view flow at skill level, not by this helper.
 - an ISIN-shaped `prohibited_products` entry while one or more holdings carry no `isin`; the prohibition check then ran on incomplete ISIN coverage.
+- a `prohibited_products` entry that is neither a RIC nor an ISIN, such as a product type, and resembles no held symbol.
+- a `prohibited_products` entry that resembles a held symbol without equalling it: a plain ticker (`AAPL` and `AAPL.O`), another exchange (`AAPL.OQ`), or a share class written another way (`BRK.B` and `BRKb.N`).
 
 **An empty Conflicts table means "checked clean" ONLY when no `hard_constraint_not_checkable` row is present.** With such a row present, the empty table means "no collision among the constraints this helper can match."
 
@@ -162,7 +168,7 @@ One row per covered segment: dimension, segment, current, policy, drift, band, b
 
 ### §7.2 TAA Alignment (only if policy supplied)
 
-One row per covered segment: tilt, room in the tilt direction, desired active, current active, alignment (`aligned` / `opposed` / `capped_by_band` / `not_evaluable` / `no_view`). Source: `taa[]`. Below the table: the budget line (`budget.sum_abs_desired` vs `budget.max_total_tilt`, and `budget.scale` if `budget.cap_applied`). The budget sums |desired active| gross across region and sector independently, and one overlapping holding may satisfy both a region and a sector active at once — a known limit of this heuristic; state this with the budget line. Tag every `multiplier_fallback`-semantics row whose alignment is `aligned` / `opposed` / `no_view` (a genuine sign read) visibly as **sign-only alignment — not sized (no band benchmark)**. A `multiplier_fallback`-semantics row whose alignment is `not_evaluable` instead means the dimension was forced to fallback by an unresolved basis (§2): even the sign is not trustworthy there, so tag it **not evaluable — basis unconfirmed, see Policy Data Quality** and point the reader to the paired `basis_unconfirmed_drift` row (§7.4) rather than the sign-only caption. Whenever every row's `desired_active` is `None` (§4 ladder row 2 — the whole policy under `weights_only`, or a mix of unbanded and forced-fallback dimensions under `partial_dimensions`), `budget.sum_abs_desired` is a drift diagnostic, not a sizing total, and excludes forced-fallback dimensions from the sum; see §4's Ladder row 2 semantics note for the exact formula and exclusion.
+One row per covered segment: tilt, room in the tilt direction, desired active, current active, alignment (`aligned` / `opposed` / `capped_by_band` / `not_evaluable` / `no_view`). Source: `taa[]`. A row also carries `projected_target`: the policy weight plus the desired active after any budget scale, or `None` when the row is not sized. It does not depend on the current weight. A segment exactly at its policy weight with a nonzero tilt reads `opposed`: the view's tilt is not in the book. Below the table: the budget line (`budget.sum_abs_desired` vs `budget.max_total_tilt`, and `budget.scale` if `budget.cap_applied`). The budget sums |desired active| gross across region and sector independently, and one overlapping holding may satisfy both a region and a sector active at once — a known limit of this heuristic; state this with the budget line. Tag every `multiplier_fallback`-semantics row whose alignment is `aligned` / `opposed` / `no_view` (a genuine sign read) visibly as **sign-only alignment — not sized (no band benchmark)**. A `multiplier_fallback`-semantics row whose alignment is `not_evaluable` instead means the dimension was forced to fallback by an unresolved basis (§2): even the sign is not trustworthy there, so tag it **not evaluable — basis unconfirmed, see Policy Data Quality** and point the reader to the paired `basis_unconfirmed_drift` row (§7.4) rather than the sign-only caption. Whenever every row's `desired_active` is `None` (§4 ladder row 2 — the whole policy under `weights_only`, or a mix of unbanded and forced-fallback dimensions under `partial_dimensions`), `budget.sum_abs_desired` is a drift diagnostic, not a sizing total, and excludes forced-fallback dimensions from the sum; see §4's Ladder row 2 semantics note for the exact formula and exclusion.
 
 **`tactical_overlay.enabled: false` (binding, no exceptions).** S1 drift is unaffected — it still renders per §7.1. S2 emits no rows at all. TAA Alignment renders exactly one line: "tactical overlay disabled by mandate." No budget line is rendered in this state.
 
@@ -174,7 +180,7 @@ An empty table means "checked clean" ONLY when no `hard_constraint_not_checkable
 
 ### §7.4 Policy Data Quality (only if policy supplied)
 
-Source: `data_quality[]`, plus **every** `errors[]` row the run produced, whatever its severity or scope: blocking errors that forced tier `no_policy`, dimension-scoped errors that forced a dimension to `multiplier_fallback`, and the `dimension: null` k-configuration class of §2 (`adaptation` not a mapping, `k` out of range, unknown `k_preset`) — that class forces no dimension to fallback and would otherwise render nowhere. Kinds rendered here: `uncovered_dimension`, `unmapped_holding` (with the coverage fraction), `basis_converted`, `basis_unconfirmed_drift`, `stale_policy`, `te_budget_not_evaluated`, `position_cap_not_evaluated`, `missing_bands`, `unknown_segment_key`, `ambiguous_broad_tilt`, `invalid_exposures`, `hard_constraint_not_checkable`, and `off_policy_exposure`.
+Source: `data_quality[]`, plus **every** `errors[]` row the run produced, whatever its severity or scope: blocking errors that forced tier `no_policy`, dimension-scoped errors that forced a dimension to `multiplier_fallback`, and the `dimension: null` k-configuration class of §2 (`adaptation` not a mapping, `k` out of range, unknown `k_preset`) — that class forces no dimension to fallback and would otherwise render nowhere. Kinds rendered here: `uncovered_dimension`, `unmapped_holding` (with the coverage fraction), `basis_converted`, `basis_unconfirmed_drift`, `stale_policy`, `te_budget_not_evaluated`, `total_portfolio_range_not_evaluated`, `position_cap_not_evaluated`, `dimension_not_measured` (no holding weights were supplied for a region or sector dimension, so it has no drift or TAA rows), `missing_bands`, `unknown_segment_key`, `ambiguous_broad_tilt`, `invalid_exposures`, `invalid_view_tilts`, `hard_constraint_not_checkable`, `off_policy_exposure`, and `tilt_without_policy_weight` (a nonzero view tilt on a region or sector that the policy gives no weight for).
 
 **`mandate.max_position_weight` (binding).** The optional mandate position cap reaches the consumer on the `AdaptationResult` as `max_position_weight`; it is never re-read from the policy YAML by the skill.
 

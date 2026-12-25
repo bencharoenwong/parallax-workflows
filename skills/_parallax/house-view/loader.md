@@ -12,14 +12,18 @@ JIT-loaded by every `parallax-*` skill that consumes the active house view. Defi
 
 ## 1. Locating the active view
 
-**Local-filesystem path (current):** `$PARALLAX_HOUSE_VIEW_DIR` if set, else `~/.parallax/active-house-view/`.
+**Run the status helper first, before you read any view file:** `run-shell` exactly `python3 "<skill-dir>/../_parallax/house-view/view_status.py" --json`, with `<skill-dir>` written literally (no `cd`). It returns the `state` and the `view_dir` it resolved. Read the files below from that `view_dir`. Do not read the environment variable or guess the folder yourself: a missing default folder does not show that there is no view.
+
+**Local-filesystem path (current):** the helper uses `$PARALLAX_HOUSE_VIEW_DIR` if set, else `~/.parallax/active-house-view/`.
 - `view.yaml` — canonical structured tilts + metadata
 - `prose.md` — verbatim CIO narrative with `paired_yaml_hash` frontmatter
 - `audit.jsonl` — append-only log of consume events
 
 On successful load, the loader MUST emit an explicit log line: `"Active house view resolved from: <path>"`.
 
-**No active view:** if the directory or `view.yaml` is missing, behave as today — no tilts, no banners, standard disclaimer. Do not error; do not prompt the user.
+**No active view:** only when the helper returns `state: none`. Behave as today — no tilts, no banners, standard disclaimer. Do not error; do not prompt the user.
+
+**Helper did not run** on a host that has a shell or a state directory: the view is unknown, which is different from none. Continue without tilts and make the first line of the report `House view not checked: <reason>. An active view may exist and is not applied here.`
 
 **Managed path (roadmap):** Supabase `house_views` table keyed by `org_id`. Loader fetches latest non-expired version. Loader.md is identical from the consumer's perspective — only the resolver mechanism changes.
 
@@ -39,7 +43,7 @@ Run these checks in order. On any failure, behave per "Failure handling" below �
 4. **Verify** `metadata.version_id == prose.md frontmatter version_id`.
 5. **Verify** `extraction.uploader_confirmed == true`.
 6. **Check expiry (delegate to `view_status` helper — operator-agnostic):**
-   - `run-shell` exactly `python3 "<skill-dir>/../_parallax/house-view/view_status.py" --json`, with `<skill-dir>` written literally (no `cd`; Python callers import `view_status.compute_status()`). It reads `PARALLAX_HOUSE_VIEW_DIR` itself. The helper is the single source of truth for date math; do NOT recompute days-remaining inline. This keeps the banner identical across operator LLMs (Claude / GPT / Gemini).
+   - Use the result of the §1 helper run (Python callers import `view_status.compute_status()`). The helper is the single source of truth for date math; do NOT recompute days-remaining inline. This keeps the banner identical across operator LLMs (Claude / GPT / Gemini).
    - The helper returns one of: `none | malformed | not_yet_effective | expired | critical | warning | active`. It also returns `banner` (the exact string to surface) and `tilts_apply` (whether downstream multipliers should run).
    - **Hard-block states** (`tilts_apply == false`): `none`, `malformed`, `expired`, `not_yet_effective`. Emit the helper's `banner` verbatim and skip §3-§5 multiplier application.
    - **Soft states** (`tilts_apply == true`): `active`, `warning`, `critical`. Emit the helper's `banner` in the load preamble, then continue with §3.
@@ -54,7 +58,8 @@ Run these checks in order. On any failure, behave per "Failure handling" below �
 
 | Check failed | Behavior |
 |---|---|
-| `view.yaml` missing | No active view. Run skill normally with standard disclaimer. |
+| Helper returns `state: none` | No active view. Run skill normally with standard disclaimer. |
+| Helper did not run | Say "House view not checked" per §1. Never report or imply that there is no view. |
 | Hash mismatch (drift) | DO NOT apply tilts. Emit: "House view prose and structure are out of sync — re-confirm via `/parallax-load-house-view --re-pair`. Running without view." |
 | `uploader_confirmed = false` | DO NOT apply tilts. Emit: "House view extraction was never confirmed by uploader. Run `/parallax-load-house-view` to confirm." |
 | Expired | DO NOT apply tilts. Emit: "Active house view '[view_name]' expired [N] days ago. Falling back to neutral. Update via `/parallax-load-house-view --extend`." |
@@ -109,7 +114,26 @@ On load, collapse `quality → profitability` and `defensive → low_volatility`
 
 **Application:** when calling `build_stock_universe`, prepend tilt context to query (e.g., "exclude tech, overweight defensive sectors and small-cap utilities"). After candidates return, re-rank by `score × tilt_multiplier(holding's sector/region/theme)`.
 
-**View-tilted weight of a holding already in the book** (View Misalignment checks): current weight × multiplier, for that holding alone. Multiply together the sector, region and theme multipliers that apply, and cap the product at 2.00×. Do not rescale the results to 100%: rescaling would hide a tilt that covers most of the book. A holding with no applicable tilt has a multiplier of 1.00×. The gap is `|current − tilted| ÷ tilted`; above 25% is View Misalignment. Factor tilts never enter this figure.
+**Checking a book against the view.** The multipliers above rank new candidates. They never apply to a holding already in the book: a weight tilted from the current weight would change after every trade. A view gives a direction and no weight. A weight needs a base, and only a client policy supplies one. Work by region and sector, never by holding. The House View Alignment table has one row per policy region or sector with a nonzero tilt in `taa[]`, plus one row for each nonzero tilt that no such row covers, for each held or policy market where two broad tilts disagree, and for each held market outside the policy that a broad tilt covers. Use the first case that fits:
+
+| Case | When | Show |
+|---|---|---|
+| **Sized** | The `adaptation.py` `taa[]` row has a nonzero tilt and a `projected_target` | Current weight, policy weight, the view's adjustment (`desired_active`) and the weight after it (`projected_target`), for example "65% now; policy 40%, view -6 points, 34% after the view". When the alignment is `capped_by_band`, add "the policy range leaves no room for the view" |
+| **Base only** | The `taa[]` row has no `projected_target`, and its alignment is `aligned` or `opposed`, or it is `not_evaluable` with `semantics: policy` | Current weight, policy weight and the direction, with "not sized: the policy gives no usable range on that side" |
+| **Direction only** | No policy was supplied, the policy is invalid or its check failed, tactical tilts are turned off, the row is `not_evaluable` with `semantics: multiplier_fallback`, the policy has no weight for that region or sector (`tilt_without_policy_weight`, or a held market in an `off_policy_exposure` row that a broad tilt covers), its holding weights were not measured (`dimension_not_measured`), or two broad tilts that cover the market disagree, with or without a policy (`ambiguous_broad_tilt`; show both tilts) | Current weight and the direction, with "no adjusted weight: <reason>" |
+
+- **Sources.** Every policy, adjustment and adjusted figure comes from `adaptation.py`; never compute one. Current weights are the shares of the equity sleeve in `drift[]`. Where `drift[]` has no row for it, add up the supplied weights of the holdings verified in that region or sector, state that basis, and name the holdings whose sector or market is not known. A nonzero tilt on one market replaces the tilt on a broad region that contains it. A 0 is the same as no tilt.
+- **Under the table**, when any row is sized: the sizing factor `resolved_k` and its source; the `budget.scale`, when `cap_applied`, as "adjustments were scaled to fit the policy's tilt limit"; and "Each row stands alone. The rows do not add up to a portfolio, and none is a weight for a holding."
+- **Not covered.** Name each nonzero theme, factor and style tilt as "not compared with the book's weights".
+
+**Flags on holdings** in a region or sector that the view leans against (a negative tilt):
+
+- **View Misalignment**: the row is Sized or Base only, and its alignment is `opposed`, `not_evaluable` with a `current_active` of zero or more, or `capped_by_band` with a `current_active` above zero. The region or sector is then at or above its policy weight although the view leans against it. It counts as one flag, even when both the region and the sector qualify. A holding in a market where two broad tilts disagree gets no View Misalignment from a region, unless both tilts are negative. A holding whose own market has a nonzero tilt takes its region result from that tilt, never from the row of a broad region.
+- **View Leans Against**: the row is Direction only. Name the region or sector, its tilt and its current weight. When two broad tilts disagree, this applies only if both are negative. Otherwise write "the view's tilts disagree" and give the holding no result. It is a note. It never counts as a flag and never changes a priority or a health status, because without a base it would apply at every size.
+- **A holding with no Parallax score gets neither result**, in every section that lists holdings. Write "house view not checked: no score" for it. Its weight still counts in the region and sector totals, but do not name it as a holding the view leans against. When the view tilts sectors and a holding's sector is not verified, write "house view not checked: sector unknown" for it; it gets no sector result and counts in no sector total.
+- A positive tilt, an `aligned` row, and a `capped_by_band` row at or below its policy weight flag no holding.
+
+**Exclusions on holdings.** Flag each holding that matches an entry in `tilts.excludes` as "View Excluded — constraint review required". This applies to an unscored holding too. Match on symbol, verified sector and region. A broad region key (`europe`, `emea`, `apac_ex_japan`, `em_ex_china`) covers the markets inside it, which the policy helper does not do. When the view excludes a sector and the holding's sector is not verified, write "View Excluded not checked: sector unknown". An exclusion that is none of these, such as a theme (`tobacco`) or any `tilts.excludes_freeform` entry, is matched against the holding's company name and verified industry. Name each one with the holdings it matched, or as "not checked: no field to match it against". Never report it as clear or as not held.
 
 ### Factor tilts (re-weight Parallax composite)
 

@@ -249,7 +249,8 @@ def main(argv: list[str] | None = None) -> int:
     status = compute_status(view_dir=args.dir)
 
     if args.json:
-        print(json.dumps(status.to_dict(), indent=2, sort_keys=True))
+        payload = {**status.to_dict(), "view_dir": str(_resolve_dir(args.dir))}
+        print(json.dumps(payload, indent=2, sort_keys=True))
     else:
         print(status.banner)
 

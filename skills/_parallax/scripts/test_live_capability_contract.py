@@ -201,16 +201,31 @@ def test_rebalance_proposes_no_weights(skill_root: str) -> None:
 @pytest.mark.parametrize("skill_root", SKILL_ROOTS)
 def test_rebalance_gives_an_unscored_holding_no_guideline(skill_root: str) -> None:
     text = _read(f"{skill_root}/parallax-rebalance/SKILL.md")
-    loader = _read(f"{skill_root}/_parallax/house-view/loader.md")
-
     assert "A check that needs a missing score renders as not checked, never as passed." in text
-    assert "For a holding with no score" in text and "no view-tilted weight" in text
     assert '"Not fully checked"' in text
     # A theme or name the data cannot settle is disclosed, never reported as clear.
-    assert "Never report it as clear or as not held." in text
+    loader = _read(f"{skill_root}/_parallax/house-view/loader.md")
+    exclusions = loader.split("**Exclusions on holdings.**")[1].split("### Factor tilts")[0]
+    assert "Never report it as clear or as not held." in exclusions
+    assert 'loader.md §3 "Exclusions on holdings"' in text
     assert "exclusion not checked\" under Mandate Constraints Applied and never as passed" in text
-    # One defined method, so the same book gives the same figure on every run.
-    assert "Do not rescale the results to 100%" in loader
+
+
+@pytest.mark.parametrize("skill_root", SKILL_ROOTS)
+def test_house_view_adjusts_a_policy_weight_and_never_a_current_weight(skill_root: str) -> None:
+    loader = _read(f"{skill_root}/_parallax/house-view/loader.md")
+    rule = loader.split("**Checking a book against the view.**")[1].split("### Factor tilts")[0]
+
+    assert "A weight needs a base, and only a client policy supplies one." in rule
+    assert "They never apply to a holding already in the book" in rule
+    assert "never compute one" in rule and "`projected_target`" in rule
+    assert "never changes a priority or a health status" in rule
+    assert "**A holding with no Parallax score gets neither result**" in rule
+    for skill in ("rebalance", "client-review", "morning-brief"):
+        text = _read(f"{skill_root}/parallax-{skill}/SKILL.md")
+        assert 'loader.md §3 "Checking a book against the view"' in text, skill
+        assert "view-tilted" not in text and "25% off" not in text, skill
+    assert "no adjusted weight" in _read(f"{skill_root}/parallax-morning-brief/SKILL.md")
 
 
 def test_repo_instruction_does_not_require_a_fixed_alias() -> None:

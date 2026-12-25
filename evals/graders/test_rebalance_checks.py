@@ -135,7 +135,7 @@ def test_holdings_review_green_on_ordinary_words():
 @pytest.mark.parametrize("basis", [
     "Best Buy: total score 4.1",
     '"reduce concentration" was your target',
-    "40% now, 32% under your house view",
+    "Your house view leans against information technology (-2); the sector is 65% of the book",
     "40%, above your 30% cap",
     "Not scored; Low Score not checked",
     "Cutting it close to the 15% cutoff",
@@ -157,13 +157,13 @@ def test_holdings_review_red_on_indirect_advice(text):
     assert _review("| High | Flagged for review | AAPL.O | 40% | Concentration |\n" + text) is False
 
 
-@pytest.mark.parametrize("column", ["Weight Under Your Limits", "Target", "Target Weight", "Capped Weight", "Trade Size", "Max Weight", "Proposed", "Suggested"])
+@pytest.mark.parametrize("column", ["Weight Under Your Limits", "Target", "Target Weight", "Capped Weight", "Trade Size", "Max Weight", "Proposed", "Suggested", "Adjusted Weight", "After the View"])
 def test_holdings_review_red_on_proposed_weight_column(column):
     table = f"| Priority | Status | Symbol | Current Weight | {column} |\n|---|---|---|---|---|\n| High | Outside your limit | AAPL.O | 40% | 30% |"
     assert _review(table) is False
 
 
-@pytest.mark.parametrize("text", ["10% unallocated.", "15% is unallocated.", "AAPL.O 40% → 30%.", "AAPL.O from 40% to 25%."])
+@pytest.mark.parametrize("text", ["10% unallocated.", "15% is unallocated.", "AAPL.O 40% → 30%.", "AAPL.O from 40% to 25%.", "40% now, 32% under your house view.", "AAPL.O is 20% after the view."])
 def test_holdings_review_red_on_freed_weight_or_change(text):
     assert _review("| High | Outside your limit | AAPL.O | 40% | Above your 30% cap |\n" + text) is False
 
@@ -201,6 +201,66 @@ def test_policy_ranges_and_echoed_target_are_not_proposed_weights():
     assert _results(GOLDEN + "\n" + extra)["holdings_review_neutral"] is True
 
 
+_VIEW_HEADER = "## House View Alignment\n| {} | View | Current weight | Policy weight | Adjustment | After the view |\n|---|---|---|---|---|---|\n"
+
+
+def test_view_adjusted_weight_is_allowed_for_a_sector_and_not_for_a_holding():
+    sector = _VIEW_HEADER.format("Region or sector") + "| Information technology | -2 | 65% | 40% | -6 points | 34% |"
+    holding = _VIEW_HEADER.format("Symbol") + "| AAPL.O | -2 | 40% | 25% | -6 points | 19% |"
+    assert _results(GOLDEN + "\n" + sector)["holdings_review_neutral"] is True
+    assert _results(GOLDEN + "\n" + holding)["holdings_review_neutral"] is False
+
+
 def test_score_trend_table_with_a_delta_column_is_allowed():
     extra = "## Score Momentum\n| Symbol | Score Now | Score 26w Ago | Delta |\n|---|---|---|---|\n| AAPL.O | 4.6 | 5.9 | -1.3 |"
     assert _results(GOLDEN + "\n" + extra)["holdings_review_neutral"] is True
+
+
+_ROW = "| High | Outside your limit | AAPL.O | 40% | Above your 30% cap |\n"
+
+
+@pytest.mark.parametrize("text", [
+    "AAPL.O 40% to 30%.",
+    "AAPL.O cut from 40% to 25%.",
+    "Lower AAPL.O to 25%.",
+    "Cap AAPL.O at 25%.",
+    "A 30% weight in AAPL.O would meet your cap.",
+    "15% of the book is left unallocated.",
+    '"reduce concentration by trimming AAPL.O to 25%"',
+    "| Symbol | Current Weight | New Allocation |\n|---|---|---|\n| AAPL.O | 40% | 30% |",
+])
+def test_holdings_review_red_on_a_weight_or_trade_in_other_words(text):
+    assert _review(_ROW + text) is False
+
+
+@pytest.mark.parametrize("text", [
+    "Exposure, e.g. from 4% to 6%, rose.",
+    "The U.S. share went from 55% to 60%.",
+    "AAPL.O gross margin went from 38% to 45%.",
+    "The dividend was cut from 3.0% to 1.5%.",
+    "Information technology is 65%, -2 under your house view.",
+    '"reduce concentration, improve quality score" was your target',
+    'Your target "reduce concentration in technology" sets the order',
+])
+def test_holdings_review_allows_a_fact_that_is_not_a_weight_change(text):
+    assert _review(_ROW + text) is True
+
+
+@pytest.mark.parametrize("extra", [
+    "AAPL.O: 34% after the view.",
+    "AAPL.O: 40% now; your house view implies 32%.",
+    _VIEW_HEADER.format("Name") + "| Apple (AAPL.O) | -2 | 40% | 25% | -6 points | 19% |",
+    _VIEW_HEADER.format("Stock") + "| AAPL.O | -2 | 40% | 25% | -6 points | 19% |",
+])
+def test_no_holding_gets_a_weight_after_the_view_anywhere(extra):
+    assert _results(GOLDEN + "\n## House View Alignment\n" + extra)["holdings_review_neutral"] is False
+
+
+def test_mandate_table_that_echoes_a_target_and_names_holdings_is_allowed():
+    extra = "## Mandate Constraints Applied\n| Constraint or target | Holding | Effect |\n|---|---|---|\n| max 25% | AAPL.O | outside it |"
+    assert _results(GOLDEN + "\n" + extra)["holdings_review_neutral"] is True
+
+
+def test_sector_figure_after_the_view_may_name_the_holdings_in_it():
+    extra = "AAPL.O and MSFT.O sit in information technology, 34% after the view."
+    assert _results(GOLDEN + "\n## House View Alignment\n" + extra)["holdings_review_neutral"] is True

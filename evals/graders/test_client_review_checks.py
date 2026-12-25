@@ -128,3 +128,11 @@ def test_macro_red_when_called_but_absent_from_factor_analysis():
 def test_macro_vacuous_pass_when_not_called():
     # macro_analyst not called -> coverage-gated vacuous pass.
     assert _results(GOLDEN, calls=[])["macro_in_factor_analysis"] is True
+
+
+def test_not_fully_checked_is_a_known_status():
+    prose = GOLDEN
+    for old in ("NVDA, flagged for partial-position review", "JPM, no threshold breach"):
+        assert old in prose
+        prose = prose.replace(old, old.split(",")[0] + ", not fully checked")
+    assert _results(prose)["holdings_for_review_neutral"] is True
