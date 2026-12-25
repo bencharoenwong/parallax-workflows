@@ -112,7 +112,7 @@ import os
 import re
 import stat
 import sys
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -280,6 +280,9 @@ class AdaptationResult:
                                     # `_empty_result` (policy-only runs included). Never
                                     # re-derived; the consumer reads this field and never
                                     # re-reads the policy YAML directly.
+    net_adjustment: dict = field(default_factory=dict)  # dimension -> sum of the sized
+                                    # `desired_active` rows, after the budget scale. A
+                                    # dimension with no sized row is absent.
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -1389,7 +1392,17 @@ def run_pipeline(policy: dict | None, exposures: dict | None,
         budget=budget,
         policy_hash=policy_hash,
         max_position_weight=resolved_position_cap,
+        net_adjustment=_net_adjustment(taa),
     )
+
+
+def _net_adjustment(taa: list[TaaRow]) -> dict[str, float]:
+    """Sum of the sized adjustments per dimension; dimensions with none are absent."""
+    net: dict[str, float] = {}
+    for row in taa:
+        if row.desired_active is not None:
+            net[row.dimension] = net.get(row.dimension, 0.0) + row.desired_active
+    return net
 
 
 def _off_policy_rows(covered: list[str], policy_keys: dict[str, set],

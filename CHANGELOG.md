@@ -23,6 +23,7 @@ All notable changes to `parallax-workflows`. Dates in YYYY-MM-DD.
 - The client-policy check no longer treats a prohibited product as checked when it was not. It names prohibited text that contains a period, and a prohibited symbol that resembles a held one, such as `AAPL` or `AAPL.OQ` against `AAPL.O`. A `prohibited_products` entry that is not text, and a `tactical_overlay.enabled` value that is not true or false, now make the policy invalid.
 - The client-policy check rejects a malformed house-view tilts file instead of reading it as no view. It states when a region or sector dimension was not measured instead of reporting 0% held, and it states that the policy's total-portfolio ranges were not checked. It rejects a holding that has no symbol. A tilt of 0 now means no tilt, so it no longer cancels a tilt on a broader region.
 - The AI disclosure says "conclusions" where it said "recommendations".
+- House View Alignment states what the view's adjustments add up to for regions and for sectors, and that the view does not say where those points come from or go.
 
 ### Fixed
 

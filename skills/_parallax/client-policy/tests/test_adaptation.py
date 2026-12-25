@@ -986,6 +986,35 @@ def test_projected_target_does_not_depend_on_which_dimensions_the_book_measured(
     assert 0 < moved < 0.01
 
 
+def test_net_adjustment_is_the_sum_of_the_shown_adjustments():
+    # Overweights with no matching underweight add up to more than 100%.
+    policy = full_policy()
+    tilts = {"regions": {"us": 2}, "sectors": {"information_technology": -2}}
+    for limit in (None, 0.01):
+        policy["mandate"]["tactical_overlay"]["max_total_tilt"] = limit
+        result = adaptation.run_pipeline(policy, sample_exposures(), tilts)
+        for dimension in ("region", "sector"):
+            rows = [r for r in result.taa if r.dimension == dimension]
+            base = sum(r.policy for r in result.drift if r.dimension == dimension)
+            net = result.net_adjustment[dimension]
+            assert net == pytest.approx(sum(r.desired_active for r in rows))
+            assert sum(r.projected_target for r in rows) == pytest.approx(base + net)
+        assert result.net_adjustment["region"] > 0 > result.net_adjustment["sector"]
+    assert result.to_dict()["net_adjustment"] == result.net_adjustment
+
+
+def test_net_adjustment_covers_sized_dimensions_only():
+    policy, tilts = full_policy(), {"regions": {"us": 2}}
+    exposures = sample_exposures()
+    del exposures["dimensions"]["sector"]
+    exposures.pop("coverage", None)
+    exposures.pop("unmapped", None)
+    assert set(adaptation.run_pipeline(policy, exposures, tilts).net_adjustment) == {"region"}
+    policy["mandate"]["tactical_overlay"]["enabled"] = False
+    assert adaptation.run_pipeline(policy, sample_exposures(), tilts).net_adjustment == {}
+    assert adaptation.run_pipeline(None, sample_exposures(), tilts).net_adjustment == {}
+
+
 def test_projected_target_uses_the_capped_adjustment():
     policy = full_policy()
     policy["mandate"]["tactical_overlay"]["max_total_tilt"] = 0.01

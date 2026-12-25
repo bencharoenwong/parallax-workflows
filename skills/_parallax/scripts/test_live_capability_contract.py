@@ -219,6 +219,8 @@ def test_house_view_adjusts_a_policy_weight_and_never_a_current_weight(skill_roo
     assert "A weight needs a base, and only a client policy supplies one." in rule
     assert "They never apply to a holding already in the book" in rule
     assert "never compute one" in rule and "`projected_target`" in rule
+    assert "`net_adjustment`" in rule and "The view does not say where those points come from." in rule
+    assert "Rows without an adjusted weight are not in this total." in rule
     assert "never changes a priority or a health status" in rule
     assert "**A holding with no Parallax score gets neither result**" in rule
     for skill in ("rebalance", "client-review", "morning-brief"):
