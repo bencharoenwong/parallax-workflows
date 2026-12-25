@@ -2,13 +2,13 @@
 
 ## Priority Levels
 
-Priority is determined by the number of overlapping health flags on a single holding.
+Priority is determined by the number of flags on a single holding. With an active house view, View Misalignment counts as one flag, the same as a health flag. View Excluded is High at any count.
 
 | Priority | Condition |
 |---|---|
 | **High** | 3+ flags overlap on one holding |
 | **Medium** | 2 flags overlap on one holding |
-| **Low** | 1 flag or none |
+| **Low** | 1 flag or none. Write Low for a holding with no flags, never a dash or "n/a" |
 
 ## Health Flags
 
@@ -38,7 +38,7 @@ A status describes what was found. It does not tell the reader what to do. Use t
 |---|---|
 | **Flagged for full-position review** | 3+ flags and a deteriorating score trend |
 | **Flagged for partial-position review** | Concentration with other flags |
-| **Flagged for allocation review** | Concentration without other flags |
+| **Flagged for allocation review** | Concentration or View Misalignment, as the only flag |
 | **Flagged for further review** | Any other combination of one or more flags; see `/parallax-deep-dive` |
 | **Not fully checked** | No flags, and a score, sector, identity, outlook or policy check could not run for the holding. Name the check. A prohibited product type that no field can match does not set this status |
 | **No threshold breach** | No flags, and every check ran |
