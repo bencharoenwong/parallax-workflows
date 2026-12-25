@@ -212,6 +212,40 @@ def test_rebalance_gives_an_unscored_holding_no_guideline(skill_root: str) -> No
 
 
 @pytest.mark.parametrize("skill_root", SKILL_ROOTS)
+def test_an_old_ranking_is_never_used_as_a_score(skill_root: str) -> None:
+    matrix = _read(f"{skill_root}/parallax-client-review/references/recommendation-matrix.md")
+    rule = matrix.split("## Which score counts")[1].split("\n## ")[0]
+    assert "same ranking date as the latest history row of a holding that does have a current score" in rule
+    assert "Without such a date to compare, the row does not count." in rule
+    assert "the holding is not scored" in rule
+    client_review = _read(f"{skill_root}/parallax-client-review/SKILL.md")
+    assert "flags and priority, tagged unverified, and leave it out of every average here" in client_review
+    rebalance = _read(f"{skill_root}/parallax-rebalance/SKILL.md")
+    rows = [line for line in rebalance.splitlines() if "**profile-derived score**" in line]
+    assert len(rows) == 2
+    assert all('recommendation-matrix.md "Which score counts"' in row for row in rows)
+
+
+@pytest.mark.parametrize("skill_root", SKILL_ROOTS)
+def test_macro_flag_needs_an_outlook_that_names_the_sector(skill_root: str) -> None:
+    matrix = _read(f"{skill_root}/parallax-client-review/references/recommendation-matrix.md")
+    row = next(line for line in matrix.splitlines() if line.startswith("| Macro Misalignment |"))
+    assert "names the holding's sector as unfavorable" in row
+    assert "does not name a sector" in row
+    rebalance = _read(f"{skill_root}/parallax-rebalance/SKILL.md")
+    assert "tactical outlook names the holding's sector as unfavorable" in rebalance
+
+
+@pytest.mark.parametrize("skill_root", SKILL_ROOTS)
+def test_policy_range_status_comes_from_the_helper(skill_root: str) -> None:
+    policy = _read(f"{skill_root}/parallax-rebalance/references/policy-reconciliation.md")
+    ranges = next(line for line in policy.splitlines() if "**Policy ranges**" in line)
+    assert '"Inside" for `inside`' in ranges
+    assert '"Close to an edge" for `near_edge_high` or `near_edge_low`' in ranges
+    assert '"No range" for `no_bands`' in ranges
+
+
+@pytest.mark.parametrize("skill_root", SKILL_ROOTS)
 def test_house_view_adjusts_a_policy_weight_and_never_a_current_weight(skill_root: str) -> None:
     loader = _read(f"{skill_root}/_parallax/house-view/loader.md")
     rule = loader.split("**Checking a book against the view.**")[1].split("### Factor tilts")[0]

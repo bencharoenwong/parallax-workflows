@@ -113,7 +113,7 @@ import re
 import stat
 import sys
 from dataclasses import asdict, dataclass, field, replace
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -1090,7 +1090,8 @@ def run_pipeline(policy: dict | None, exposures: dict | None,
     payload is dropped and every violation renders as an `invalid_exposures`
     disclosure, so an impossible input is never certified as a band verdict.
     """
-    today = today or date.today()
+    # The Singapore calendar date, as in house-view/view_status.py `view_date`.
+    today = today or datetime.now(timezone(timedelta(hours=8))).date()
     # Non-mapping payloads are data problems, never exceptions. A non-mapping
     # exposures payload reads as "no portfolio supplied"; the CLI grades it
     # more strictly (exit 2) because there it is an operator mistake.

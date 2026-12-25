@@ -27,6 +27,9 @@ All notable changes to `parallax-workflows`. Dates in YYYY-MM-DD.
 
 ### Fixed
 
+- `/parallax-rebalance` and `/parallax-client-review` no longer use an old score-history row as a holding's score. A row counts only if it has the latest ranking date of a holding with a current score. A Macro Misalignment flag needs an outlook that names the holding's sector.
+- `/parallax-rebalance` takes the status of each policy range from the policy helper.
+- The client-policy check compares the policy's review date with the Singapore calendar date, as house views already do.
 - A house view saved during a US evening is in effect at once. The saved date came from UTC and the check used the computer's local date, so the view read as "not yet effective" until midnight. Both now use the Singapore calendar date. A view's last day therefore ends at midnight in Singapore, which is late morning in New York.
 
 ## 2026.11.2
