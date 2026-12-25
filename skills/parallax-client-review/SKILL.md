@@ -119,6 +119,9 @@ Health flags **per holding** per `references/recommendation-matrix.md` (Low Scor
 
 python3 "<skill-dir>/../_parallax/client-policy/adaptation.py" --policy "<policy-path>" --exposures "<exposures-path>" --view-tilts "<tilts-path>" --json
 
+   If it exits 2 and names a fault in the exposures or tilts file, correct that file in a
+   new draft and run once more before the policy is treated as unavailable.
+
 4. Capture the full result. Every rendered number comes from it. Do not recompute,
    round, or re-derive any figure inline.
 

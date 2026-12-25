@@ -60,7 +60,7 @@ def test_no_parallax_data_stops_the_workflow(skill_root: str) -> None:
     assert "Give no view" in rule
     assert "any skill's own failure mode" in rule
     assert "needs no Parallax data" in rule
-    # A run once stopped on "writing up how to reconnect" and gave no steps.
+    # The connect steps belong in the message that stops the workflow.
     assert "all in that same final message" in rule
 
     # The host table must send a missing connector to the stop rule.
@@ -190,7 +190,7 @@ def test_rebalance_proposes_no_weights(skill_root: str) -> None:
     assert "**Propose no weights.**" in text
     for removed in ("Weight Under Your Limits", "Before/After", "Sizing gate", "sizing withheld"):
         assert removed.lower() not in (text + policy).lower()
-    # The live overlap reply carries no date. That skips one comparison and blocks nothing.
+    # An overlap reply without a date skips one comparison and blocks nothing.
     assert "the comparison is unavailable: skip the helper call" in text
     assert "Give every entry its `region` and `sector`" in policy
     assert "Leave out `CASH.<currency>` lines" in policy

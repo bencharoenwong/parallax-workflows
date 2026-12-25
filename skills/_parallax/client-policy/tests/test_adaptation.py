@@ -955,6 +955,37 @@ def test_projected_target_does_not_depend_on_the_book():
     assert len(targets) == 1
 
 
+@pytest.mark.parametrize("sector", ["absent", {}])
+def test_projected_target_does_not_depend_on_which_dimensions_the_book_measured(sector):
+    # The tilt limit is shared by region and sector. A book that supplies no
+    # sector weights must leave the region rows with the same share of it.
+    policy = full_policy()
+    policy["mandate"]["tactical_overlay"]["max_total_tilt"] = 0.01
+    tilts = {"regions": {"us": 2}, "sectors": {"information_technology": -2}}
+    both = adaptation.run_pipeline(policy, sample_exposures(), tilts)
+
+    exposures = sample_exposures()
+    del exposures["dimensions"]["sector"]
+    if sector != "absent":
+        exposures["dimensions"]["sector"] = sector
+    exposures.pop("coverage", None)
+    exposures.pop("unmapped", None)
+    region_only = adaptation.run_pipeline(policy, exposures, tilts)
+
+    assert both.budget["cap_applied"] is True
+    assert {r.dimension for r in region_only.taa} == {r.dimension for r in region_only.drift} == {"region"}
+    assert region_only.budget == both.budget
+    region_rows = [r for r in both.taa if r.dimension == "region"]
+    assert region_rows
+    for row in region_rows:
+        other = row_by_key(region_only.taa, "region", row.key)
+        assert other.projected_target == row.projected_target
+        assert other.budget_scale == row.budget_scale
+    moved = sum(abs(r.projected_target - row_by_key(region_only.drift, "region", r.key).policy)
+                for r in region_only.taa)
+    assert 0 < moved < 0.01
+
+
 def test_projected_target_uses_the_capped_adjustment():
     policy = full_policy()
     policy["mandate"]["tactical_overlay"]["max_total_tilt"] = 0.01

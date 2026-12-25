@@ -1291,9 +1291,9 @@ def run_pipeline(policy: dict | None, exposures: dict | None,
 
     data_quality.extend(_off_policy_rows(covered, policy_keys, current_exposures))
 
-    policy_segments = segments
+    unmeasured = {dim_name for dim_name in covered if not current_exposures.get(dim_name)}
     for dim_name in covered:
-        if current_exposures.get(dim_name):
+        if dim_name not in unmeasured:
             continue
         # A segment absent from a measured dimension is held at 0%. A dimension
         # with no weights at all was not measured, and 0% would be a false breach.
@@ -1302,9 +1302,10 @@ def run_pipeline(policy: dict | None, exposures: dict | None,
             detail=(f"{dim_name}: no holding weights were supplied for this dimension, so its "
                     "policy ranges and view tilts were not checked."),
         ))
-        segments = [s for s in segments if s.dimension != dim_name]
+    measured_segments = [s for s in segments if s.dimension not in unmeasured]
 
-    drift = compute_drift(segments, current_exposures, view_tilts)
+    drift = compute_drift(measured_segments, current_exposures, view_tilts)
+    drift_by_key = {(r.dimension, r.key): r.drift for r in drift}
     status_by_key = {(r.dimension, r.key): r.band_status for r in drift}
 
     overlay_enabled = overlay.get("enabled")
@@ -1315,9 +1316,9 @@ def run_pipeline(policy: dict | None, exposures: dict | None,
     if not overlay_enabled:
         budget = _budget(0.0, max_total_tilt, False, 1.0)
     else:
-        for segment, drift_row in zip(segments, drift):
+        for segment in segments:
             tilt = resolve_tilt(segment.dimension, segment.key, view_tilts)
-            current_active = drift_row.drift
+            current_active = drift_by_key.get((segment.dimension, segment.key), 0.0)
             room_up = (segment.band_max - segment.policy) if segment.band_max is not None else None
             room_down = (segment.policy - segment.band_min) if segment.band_min is not None else None
             semantics = _segment_semantics(segment, tier, forced_fallback)
@@ -1347,13 +1348,14 @@ def run_pipeline(policy: dict | None, exposures: dict | None,
                 alignment=alignment,
             ))
 
-        if all(r.desired_active is None for r in taa):
+        if all(r.desired_active is None for r in taa if r.dimension not in unmeasured):
             # Ladder row 2: nothing to scale, so the budget line degrades to a
             # sum-of-absolute-drift diagnostic against max_total_tilt. A
             # forced-fallback dimension's current_active is not basis-comparable
             # (basis_unconfirmed_drift above), so it is excluded from this sum.
             budget = _budget(
-                sum(abs(r.current_active) for r in taa if r.dimension not in forced_fallback),
+                sum(abs(r.current_active) for r in taa
+                    if r.dimension not in forced_fallback | unmeasured),
                 max_total_tilt, False, 1.0)
         else:
             taa, scale, cap_applied = apply_budget_cap(taa, max_total_tilt)
@@ -1365,10 +1367,11 @@ def run_pipeline(policy: dict | None, exposures: dict | None,
         taa = [r if r.desired_active is None
                else replace(r, projected_target=policy_weight[(r.dimension, r.key)]
                             + r.desired_active)
-               for r in taa]
-        data_quality.extend(_unused_tilt_rows(policy_segments, view_tilts))
+               for r in taa if r.dimension not in unmeasured]
+        data_quality.extend(_unused_tilt_rows(segments, view_tilts))
 
-    conflicts = _collect_conflicts(policy, exposures, view_tilts, segments, taa, status_by_key)
+    conflicts = _collect_conflicts(policy, exposures, view_tilts, measured_segments, taa,
+                                   status_by_key)
     data_quality.extend(_not_checkable_rows(policy, exposures, view_tilts))
 
     return AdaptationResult(
