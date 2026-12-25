@@ -215,25 +215,35 @@ def test_rebalance_gives_an_unscored_holding_no_guideline(skill_root: str) -> No
 def test_an_old_ranking_is_never_used_as_a_score(skill_root: str) -> None:
     matrix = _read(f"{skill_root}/parallax-client-review/references/recommendation-matrix.md")
     rule = matrix.split("## Which score counts")[1].split("\n## ")[0]
-    assert "same ranking date as the latest history row of a holding that does have a current score" in rule
-    assert "Without such a date to compare, the row does not count." in rule
-    assert "the holding is not scored" in rule
+    assert (
+        "When each of those replies came back without a score, a score-history row counts only if its date "
+        "is the most recent score-history date among the holdings that have a current score. Without such a date "
+        "to compare, the row does not count. If a call timed out and none returned a score, the holding stays "
+        "unscored. An older row shows the "
+        "trend only: the holding is not scored, and Low Score and Value Trap are not checked for it."
+    ) in rule
     client_review = _read(f"{skill_root}/parallax-client-review/SKILL.md")
     assert "flags and priority, tagged unverified, and leave it out of every average here" in client_review
     rebalance = _read(f"{skill_root}/parallax-rebalance/SKILL.md")
     rows = [line for line in rebalance.splitlines() if "**profile-derived score**" in line]
     assert len(rows) == 2
-    assert all('recommendation-matrix.md "Which score counts"' in row for row in rows)
+    assert '`recommendation-matrix.md "Which score counts"` decides if a history row can be used.' in rows[0]
+    assert '`recommendation-matrix.md "Which score counts"` applies.' in rows[1]
+    assert 'for the flag conditions, "Which score counts" and priority levels only' in rebalance
 
 
 @pytest.mark.parametrize("skill_root", SKILL_ROOTS)
 def test_macro_flag_needs_an_outlook_that_names_the_sector(skill_root: str) -> None:
     matrix = _read(f"{skill_root}/parallax-client-review/references/recommendation-matrix.md")
     row = next(line for line in matrix.splitlines() if line.startswith("| Macro Misalignment |"))
-    assert "names the holding's sector as unfavorable" in row
-    assert "does not name a sector" in row
+    assert (
+        "names the holding's sector as unfavorable. A view on the whole market, or on a group such as cyclicals "
+        "or exporters, does not name a sector. If the outlook names no sector at all, this flag is not checked "
+        "for that market. Say so beside Health Status, even when every holding has a flag"
+    ) in row
     rebalance = _read(f"{skill_root}/parallax-rebalance/SKILL.md")
     assert "tactical outlook names the holding's sector as unfavorable" in rebalance
+    assert "a macro outlook that was not fetched for its market or that names no sector" in rebalance
 
 
 @pytest.mark.parametrize("skill_root", SKILL_ROOTS)
@@ -242,7 +252,7 @@ def test_policy_range_status_comes_from_the_helper(skill_root: str) -> None:
     ranges = next(line for line in policy.splitlines() if "**Policy ranges**" in line)
     assert '"Inside" for `inside`' in ranges
     assert '"Close to an edge" for `near_edge_high` or `near_edge_low`' in ranges
-    assert '"No range" for `no_bands`' in ranges
+    assert '"No range" for `no_bands` unless its basis is unresolved' in ranges
 
 
 @pytest.mark.parametrize("skill_root", SKILL_ROOTS)
@@ -254,6 +264,7 @@ def test_house_view_adjusts_a_policy_weight_and_never_a_current_weight(skill_roo
     assert "They never apply to a holding already in the book" in rule
     assert "never compute one" in rule and "`projected_target`" in rule
     assert "`net_adjustment`" in rule and "The view does not say where those points come from." in rule
+    assert 'For a negative total, end with "where those points go".' in rule
     assert "Rows without an adjusted weight are not in this total." in rule
     assert "never changes a priority or a health status" in rule
     assert "**A holding with no Parallax score gets neither result**" in rule
@@ -262,6 +273,13 @@ def test_house_view_adjusts_a_policy_weight_and_never_a_current_weight(skill_roo
         assert 'loader.md §3 "Checking a book against the view"' in text, skill
         assert "view-tilted" not in text and "25% off" not in text, skill
     assert "no adjusted weight" in _read(f"{skill_root}/parallax-morning-brief/SKILL.md")
+
+
+def test_a_loaded_view_is_dated_on_the_singapore_calendar_without_zone_data() -> None:
+    text = _read("skills/parallax-load-house-view/SKILL.md")
+    line = next(l for l in text.splitlines() if l.startswith("- `metadata.effective_date`"))
+    # A named zone silently prints UTC on a host that has no zone data.
+    assert "`TZ=SGT-8 date +%F`" in line
 
 
 def test_repo_instruction_does_not_require_a_fixed_alias() -> None:
