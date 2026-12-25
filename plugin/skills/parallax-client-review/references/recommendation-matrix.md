@@ -20,7 +20,11 @@ Same taxonomy and threshold values as `parallax-portfolio-checkup/references/hea
 | Concentration | Holding weight >15%, OR holding among the top-3 when their combined weight >45% |
 | Redundancy | Holding is part of a redundant pair |
 | Value Trap | Holding value score ≤ 3.0 |
-| Macro Misalignment | Holding's sector flagged unfavorable by `macro_analyst` tactical |
+| Macro Misalignment | The `macro_analyst` tactical outlook for the holding's home market names the holding's sector as unfavorable. A view on the whole market, or on a group such as cyclicals or exporters, does not name a sector. If the outlook names no sector at all, this flag is not checked for that market. Say so beside Health Status, even when every holding has a flag |
+
+## Which score counts
+
+A flag, an average or a priority uses a current score only. A score that the snapshot, quick-score or company-profile reply of this run returned is current. When each of those replies came back without a score, a score-history row counts only if its date is the most recent score-history date among the holdings that have a current score. Without such a date to compare, the row does not count. If a call timed out and none returned a score, the holding stays unscored. An older row shows the trend only: the holding is not scored, and Low Score and Value Trap are not checked for it.
 
 ## Threshold calibration scope
 

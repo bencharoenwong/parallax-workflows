@@ -10,6 +10,7 @@ Verifies:
 """
 from __future__ import annotations
 
+import datetime
 import json
 from pathlib import Path
 
@@ -18,7 +19,9 @@ import yaml
 
 import audit_chain
 import gate_present
+import maker
 import provenance_classes
+import view_status
 
 from maker import (
     DEFAULT_COMPONENTS,
@@ -279,6 +282,31 @@ def test_provenance_yaml_has_generator_synthesis_entries(tmp_view_dir: Path):
         # NOT on the audit row.
         assert "composition_formula" in entry
         assert "aggregator_weights_ref" in entry
+
+
+@pytest.mark.parametrize("moment", [
+    "2026-12-23T15:30:00+00:00",
+    "2026-12-23T20:00:00+00:00",  # Singapore is a day ahead of UTC
+    "2026-12-24T01:50:00+00:00",  # UTC is a day ahead of New York
+])
+def test_a_saved_view_is_in_effect_at_the_moment_it_is_saved(
+    tmp_view_dir: Path, monkeypatch, moment: str
+):
+    real = datetime.datetime
+    frozen = real.fromisoformat(moment)
+
+    class _Clock(real):
+        @classmethod
+        def now(cls, tz=None):
+            return frozen.astimezone(tz) if tz else frozen.replace(tzinfo=None)
+
+    monkeypatch.setattr(maker, "datetime", _Clock)
+    monkeypatch.setattr(view_status, "datetime", _Clock)
+    MakerOrchestrator(MakerOptions(view_dir=tmp_view_dir)).execute_synthesis(
+        _FixtureRunner(), dispose_fn=_confirm_dispose)
+    status = view_status.compute_status(tmp_view_dir)
+    assert status.state == "active"
+    assert status.effective_date == view_status.view_date(frozen).isoformat()
 
 
 def test_audit_chain_verifies(tmp_view_dir: Path):

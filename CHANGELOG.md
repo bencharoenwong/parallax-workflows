@@ -23,6 +23,14 @@ All notable changes to `parallax-workflows`. Dates in YYYY-MM-DD.
 - The client-policy check no longer treats a prohibited product as checked when it was not. It names prohibited text that contains a period, and a prohibited symbol that resembles a held one, such as `AAPL` or `AAPL.OQ` against `AAPL.O`. A `prohibited_products` entry that is not text, and a `tactical_overlay.enabled` value that is not true or false, now make the policy invalid.
 - The client-policy check rejects a malformed house-view tilts file instead of reading it as no view. It states when a region or sector dimension was not measured instead of reporting 0% held, and it states that the policy's total-portfolio ranges were not checked. It rejects a holding that has no symbol. A tilt of 0 now means no tilt, so it no longer cancels a tilt on a broader region.
 - The AI disclosure says "conclusions" where it said "recommendations".
+- House View Alignment states what the view's adjustments add up to for regions and for sectors, and that the view does not say where those points come from or go.
+
+### Fixed
+
+- `/parallax-rebalance` and `/parallax-client-review` no longer use an old score-history row as a holding's score. A row counts only if it has the latest ranking date of a holding with a current score. A Macro Misalignment flag needs an outlook that names the holding's sector, and reads as not checked when the outlook names no sector.
+- `/parallax-rebalance` takes the status of each policy range from the policy helper.
+- The client-policy check compares the policy's review date with the Singapore calendar date, as house views already do.
+- A house view saved during a US evening is in effect at once. The saved date came from UTC and the check used the computer's local date, so the view read as "not yet effective" until midnight. Both now use the Singapore calendar date. A view's last day therefore ends at midnight in Singapore, which is late morning in New York.
 
 ## 2026.11.2
 

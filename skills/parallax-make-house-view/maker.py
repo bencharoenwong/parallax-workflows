@@ -483,11 +483,9 @@ class MakerOrchestrator:
 
         macro_regime = aggregated.get("macro_regime") or {}
 
-        now_iso = (
-            datetime.now(timezone.utc)
-            .isoformat(timespec="seconds")
-            .replace("+00:00", "Z")
-        )
+        now = datetime.now(timezone.utc)
+        now_iso = now.isoformat(timespec="seconds").replace("+00:00", "Z")
+        effective_date = view_status.view_date(now).isoformat()
 
         basis = (
             f"Synthesized by /parallax-make-house-view@{SKILL_VERSION} from "
@@ -514,11 +512,11 @@ class MakerOrchestrator:
                 "schema_version": 1,
                 "calibration_status": "heuristic_phase0",
                 "view_id": view_id,
-                "view_name": f"Parallax synthesis {now_iso[:10]}",
+                "view_name": f"Parallax synthesis {effective_date}",
                 "uploaded_by": "parallax-make-house-view@system",
                 "uploader_role": "Strategist",  # placeholder — gate may edit
                 "upload_timestamp": now_iso,
-                "effective_date": now_iso[:10],
+                "effective_date": effective_date,
                 "valid_through": None,
                 "auto_expire_days": 30,  # synthesized views expire faster
                 "basis_statement": basis,

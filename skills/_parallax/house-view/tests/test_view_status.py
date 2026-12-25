@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -196,6 +196,34 @@ def test_loader_runs_the_status_helper_before_it_names_the_default_folder():
     section = text[text.index("## 1. Locating the active view"):text.index("## 2. ")]
     assert section.index("view_status.py") < section.index("~/.parallax/active-house-view/")
     assert "House view not checked" in section
+
+
+@pytest.mark.parametrize("utc_hour, expected", [
+    (15, date(2026, 12, 23)),  # 23:59 in Singapore
+    (16, date(2026, 12, 24)),  # 00:59 in Singapore, still the 23rd in UTC
+])
+def test_view_date_is_the_singapore_calendar_day(utc_hour: int, expected: date):
+    utc = datetime(2026, 12, 23, utc_hour, 59, tzinfo=timezone.utc)
+    assert view_status.view_date(utc) == expected
+    new_york = utc.astimezone(timezone(timedelta(hours=-5)))
+    assert view_status.view_date(new_york) == expected
+
+
+def test_view_date_refuses_a_time_without_a_zone():
+    with pytest.raises(ValueError):
+        view_status.view_date(datetime(2026, 12, 23, 20, 0))
+
+
+def test_compute_status_defaults_to_view_date(tmp_path: Path, monkeypatch):
+    view_dir = _write_view(tmp_path, {
+        "view_name": "Default Clock",
+        "effective_date": "2020-06-15",
+        "valid_through": "2020-07-15",
+    })
+    monkeypatch.setattr(view_status, "view_date", lambda: date(2020, 6, 14))
+    assert view_status.compute_status(view_dir=view_dir).state == "not_yet_effective"
+    monkeypatch.setattr(view_status, "view_date", lambda: date(2020, 6, 15))
+    assert view_status.compute_status(view_dir=view_dir).tilts_apply is True
 
 
 if __name__ == "__main__":

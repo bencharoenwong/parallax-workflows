@@ -8,7 +8,7 @@ from __future__ import annotations
 import copy
 import json
 import sys
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -235,6 +235,30 @@ def test_stale_policy_is_a_row_not_a_block():
     # Never a block: the tier and the rows are unchanged.
     assert stale.fallback_tier == fresh.fallback_tier == "full"
     assert len(stale.drift) == len(fresh.drift) == 7
+
+
+def test_review_date_is_checked_on_the_singapore_calendar_day(monkeypatch):
+    # Noon in New York on 2026-12-31 is still that day in UTC, and 2027-01-01 in Singapore.
+    instant = datetime(2026, 12, 31, 12, 0, tzinfo=timezone(timedelta(hours=-5)))
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return instant.astimezone(tz) if tz else instant.replace(tzinfo=None)
+
+    class Today(date):
+        @classmethod
+        def today(cls):
+            return date(2026, 12, 31)
+
+    monkeypatch.setattr(adaptation, "datetime", Clock, raising=False)
+    monkeypatch.setattr(adaptation, "date", Today)
+    result = adaptation.run_pipeline(
+        load_policy("policy_full.yaml"), load_json("exposures_sample.json"),      # review_due 2026-12-31
+        load_json("view_tilts_sample.json"))
+    rows = [r for r in result.data_quality if r.kind == "stale_policy"]
+    assert len(rows) == 1
+    assert "2027-01-01" in rows[0].detail
 
 
 def test_te_budget_present_emits_not_evaluated_row():

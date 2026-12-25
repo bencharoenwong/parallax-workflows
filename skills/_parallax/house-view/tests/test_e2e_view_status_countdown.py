@@ -24,7 +24,7 @@ Thresholds (canonical, per ``view_status.py`` lines 33-34 and ``loader.md``
    N ≥ 14        active
   ============= ===============
 
-These tests use ``date.today()`` via real-runtime ``compute_status`` (no
+These tests use ``view_status.view_date()`` via real-runtime ``compute_status`` (no
 ``today=`` injection) to validate the path consumer skills actually take.
 """
 from __future__ import annotations
@@ -63,13 +63,13 @@ def _write_view(
     assert on state — the midnight-window risk is one-state-shift at the
     boundary, acceptable for state-only assertions. Tests that assert on
     exact ``days_remaining`` integer equality (e.g., the parametric walk
-    in Test 3) MUST capture ``today = date.today()`` first and pass it to
+    in Test 3) MUST capture ``today = view_status.view_date()`` first and pass it to
     BOTH ``_write_view(today=today)`` AND
     ``view_status.compute_status(view_dir, today=today)`` so a process
     that crosses midnight between the two calls doesn't shift the count.
     """
     if today is None:
-        today = date.today()
+        today = view_status.view_date()
     effective = today + timedelta(days=effective_offset_days)
     valid_through = today + timedelta(days=valid_through_offset_days)
     view_dir = tmp_path / "active-house-view"
@@ -269,7 +269,7 @@ def test_e2e_view_status_state_transitions_walk_the_calendar(
     # Pin `today` to avoid a midnight-crossing flake on the strict
     # days_remaining == days_offset assertion below. Both _write_view and
     # compute_status must use the SAME today reference.
-    today = date.today()
+    today = view_status.view_date()
     view_dir = _write_view(
         tmp_path,
         view_name=f"Walk view N={days_offset}",
@@ -403,7 +403,7 @@ def test_e2e_view_status_banner_and_days_remaining_consistent_with_state(
         f"not_yet_effective banner should mention 'effective'; got: {s.banner!r}"
     )
     # Future effective date (ISO) should appear so the user knows WHEN.
-    future_iso = (date.today() + timedelta(days=30)).isoformat()
+    future_iso = (view_status.view_date() + timedelta(days=30)).isoformat()
     assert future_iso in s.banner, (
         f"not_yet_effective banner should embed the effective date "
         f"{future_iso}; got: {s.banner!r}"
