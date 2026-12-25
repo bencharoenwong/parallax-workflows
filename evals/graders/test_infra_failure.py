@@ -7,8 +7,11 @@ exist to prevent. Every case below is asserted through BOTH entry points.
 """
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -205,3 +208,17 @@ def test_infra_failure_run_is_never_aggregated():
     rec = runrecord.from_stream_json(raw, run_id="t")
     assert rec.status == runrecord.STATUS_INFRA_FAILURE
     assert not rec.aggregatable()
+
+
+@pytest.mark.parametrize("is_error, text, dropped", [
+    (True, "API Error: Can't reach the API server (ENOTFOUND)", True),
+    (True, "API Error: The response stopped arriving. The response above may be incomplete.", True),
+    (True, "API Error: Connection refused (ECONNREFUSED)", True),
+    (False, "API Error: Connection refused, quoted in a finished report", False),
+    (True, "API Error: the response exceeded the 32000 output token maximum", False),
+    (True, "## Portfolio Summary", False),
+])
+def test_a_dropped_connection_is_not_a_skill_failure(is_error, text, dropped):
+    result = {"type": "result", "subtype": "success", "is_error": is_error, "result": text}
+    for reason in _both(_INIT_OK + "\n" + json.dumps(result)):
+        assert (reason or "").startswith("API Error") == dropped

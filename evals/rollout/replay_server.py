@@ -69,7 +69,9 @@ class Case:
     stale: str = ""      # no current score, and the latest history row is old
     timeout: str = ""    # the snapshot times out, the profile has no score, history is current
     broad: str = ""      # the outlook for this market names no sector
-    view: bool = False   # an active house view is loaded, with no client policy
+    view: bool = False   # an active house view is loaded
+    policy: bool = False   # a client policy is supplied, so a view conflict can count as a flag
+    exclude: str = ""    # the view excludes this region
 
 
 CASES = {
@@ -78,13 +80,34 @@ CASES = {
     "timeout": Case("one score call times out", timeout="ZQEH.N"),
     "broad_outlook": Case("one country outlook names no sector", broad="United Kingdom"),
     "house_view": Case("active house view", view=True),
+    "view_conflict": Case("active house view and a client policy", view=True, policy=True),
+    "view_exclude": Case("active house view that excludes one region", view=True, exclude="canada"),
 }
+
+VIEW_TILTS = {"regions": {"us": 1}, "sectors": {"materials": 1, "consumer_staples": -1, "industrials": -1, "financials": -1}}
+# Every range holds the book's weight, so no holding is outside a limit. The view leans against three
+# sectors. Two sit above their policy weight, so they conflict. Financials sits below, so it does not.
+POLICY_WEIGHTS = {
+    "region": {"us": 0.64, "europe": 0.24, "canada": 0.12},
+    "sector": {"information_technology": 0.33, "financials": 0.17, "energy": 0.15, "health_care": 0.13,
+               "materials": 0.10, "consumer_staples": 0.07, "industrials": 0.05},
+}
+POLICY_ROOM = 0.05
+REGION_KEY = {"United States": "us", "United Kingdom": "europe", "Canada": "canada"}
+_SECTOR_KEY = {"Technology": "information_technology", "Healthcare": "health_care"}
+
+
+def sector_key(sector: str) -> str:
+    return _SECTOR_KEY.get(sector, sector.lower().replace(" ", "_"))
 
 
 def expected(case: Case) -> dict[str, dict]:
     """Flags and priority per holding, from the flag conditions and this case's data."""
     top3 = sorted(BOOK, key=lambda h: -h.weight)[:3]
     crowded = sum(h.weight for h in top3) > 0.45
+    held: dict[str, float] = {}
+    for h in BOOK:
+        held[sector_key(h.sector)] = held.get(sector_key(h.sector), 0) + h.weight
     out = {}
     for h in BOOK:
         flags = []
@@ -99,7 +122,13 @@ def expected(case: Case) -> dict[str, dict]:
             flags.append("Redundancy")
         if h.market != case.broad and h.sector in OUTLOOKS[h.market][1]:
             flags.append("Macro Misalignment")
-        priority = "High" if len(flags) >= 3 else "Medium" if len(flags) == 2 else "Low"
+        key = sector_key(h.sector)
+        if case.policy and VIEW_TILTS["sectors"].get(key, 0) < 0 and held[key] >= POLICY_WEIGHTS["sector"][key]:
+            flags.append("View Misalignment")
+        excluded = case.exclude == REGION_KEY[h.market]
+        if excluded:
+            flags.append("View Excluded")
+        priority = "High" if excluded or len(flags) >= 3 else "Medium" if len(flags) == 2 else "Low"
         out[h.symbol] = {"flags": sorted(flags), "priority": priority}
     return out
 

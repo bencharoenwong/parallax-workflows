@@ -38,6 +38,9 @@ def test_base_answers_match_a_hand_worked_table():
     ("timeout", {"ZQEH.N": ("Low", ["Macro Misalignment"])}),
     ("broad_outlook", {"ZQCE.L": ("Medium", ["Concentration", "Low Score"])}),
     ("house_view", {}),
+    ("view_conflict", {"ZQGS.L": ("High", ["Low Score", "Value Trap", "View Misalignment"]),
+                       "ZQHI.N": ("Low", ["View Misalignment"])}),
+    ("view_exclude", {"ZQFM.TO": ("High", ["View Excluded"])}),
 ])
 def test_each_case_changes_only_the_holding_it_damages(case, changed):
     base, got = rs.expected(rs.CASES["base"]), rs.expected(rs.CASES[case])

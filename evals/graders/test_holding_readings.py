@@ -1,7 +1,9 @@
 """Reading each holding's flags and priority, and grading repeated runs against known answers."""
 from __future__ import annotations
 
+import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -137,10 +139,13 @@ assert "client-branding" not in [l for l in (plugin / "skills/_parallax/white-la
 server = json.load(open(a[a.index("--mcp-config") + 1]))["mcpServers"]
 assert list(server) == ["parallax"] and server["parallax"]["args"][0].endswith("replay_server.py")
 case = server["parallax"]["args"][1]
-assert (view / "view.yaml").exists() == (case == "house_view")
+viewed = case in ("house_view", "view_conflict", "view_exclude")
+assert (view / "view.yaml").exists() == viewed
+assert ("exclude_reasons" in (view / "view.yaml").read_text() if viewed else False) == (case == "view_exclude")
+assert ("policy=policy.yaml" in a[2]) == pathlib.Path("policy.yaml").exists() == (case == "view_conflict")
 print(json.dumps({{"type": "system", "subtype": "init", "mcp_servers": [{{"name": "parallax", "status": "connected"}}]}}))
 report = open(os.environ["FAKE_REPORT"]).read()
-if case == "house_view":
+if viewed:
     report = "Active house view: 'V'\\n\\n## House View Alignment\\n\\nx\\n\\n" + report + os.environ["FAKE_ENDING"]
 print(json.dumps({{"type": "result", "subtype": "success", "result": report}}))
 """
@@ -164,24 +169,51 @@ def test_runner_isolates_each_session_and_grades_it(tmp_path, monkeypatch, capsy
     monkeypatch.setenv("CLAUDECODE", "1")
     monkeypatch.setenv("PARALLAX_BEARER_TOKEN", "made-up")
     monkeypatch.setattr(run_repeats, "RESULTS", tmp_path / "results")
+    # The stand-in repeats the base answers, so only the wiring is tested for the other cases.
+    monkeypatch.setattr(run_repeats.replay_server, "expected", lambda case: want)
     checks = [Check(name, False, "") for name in grade_corpus._NO_VIEW_CHECKS]
     monkeypatch.setattr(grade_corpus, "grade_tier1",
                         lambda t, spec: checks if "Active house view" in t.final_prose else [])
-    got = run_repeats.main(["client-review", "--cases", "base", "house_view", "--runs", "2"])
+    got = run_repeats.main(["client-review", "--cases", "base", "house_view", "view_conflict", "view_exclude", "--runs", "1"])
     out = capsys.readouterr().out
     assert got == code, out
     assert "graded runs : 4" in out and "infra fails : 0" in out
-    assert ("WRONG    priority ZQAC.O: expected high, got low x2" in out) == (priority == "Low")
+    assert ("WRONG    priority ZQAC.O: expected high, got low x1" in out) == (priority == "Low")
     assert ("view_disclaimer_present" in out) == (not ending)
 
 
-def test_a_made_up_view_is_active_and_passes_the_integrity_hashes(tmp_path):
+def test_the_policy_helper_finds_the_same_conflicts_as_the_expected_answers(tmp_path):
+    from replay_server import BOOK, CASES, REGION_KEY, VIEW_TILTS, expected, sector_key
+    run_repeats.write_policy(tmp_path / "policy.yaml", run_repeats.dt.date(2031, 3, 5))
+    held = {"region": {}, "sector": {}}
+    for h in BOOK:
+        for name, key in (("region", REGION_KEY[h.market]), ("sector", sector_key(h.sector))):
+            held[name][key] = round(held[name].get(key, 0) + h.weight, 4)
+    (tmp_path / "held.json").write_text(json.dumps({"basis": "sleeve", "dimensions": held,
+                                                    "coverage": {"region": 1.0, "sector": 1.0}, "unmapped": []}))
+    (tmp_path / "tilts.json").write_text(json.dumps({**VIEW_TILTS, "excludes": []}))
+    helper = run_repeats.ROOT / "skills/_parallax/client-policy/adaptation.py"
+    done = subprocess.run([sys.executable, str(helper), "--policy", str(tmp_path / "policy.yaml"), "--exposures",
+                           str(tmp_path / "held.json"), "--view-tilts", str(tmp_path / "tilts.json"), "--json"],
+                          capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    result = json.loads(done.stdout)
+    against = {r["key"] for r in result["taa"] if r["tilt"] < 0 and r["alignment"] == "opposed"}
+    want = {sector_key(h.sector) for h in BOOK
+            if "View Misalignment" in expected(CASES["view_conflict"])[h.symbol]["flags"]}
+    assert against == want == {"consumer_staples", "industrials"}
+    assert result["fallback_tier"] == "full" and not result["conflicts"]
+
+
+@pytest.mark.parametrize("exclude", ["", "canada"])
+def test_a_made_up_view_is_active_and_passes_the_integrity_hashes(tmp_path, exclude):
     today = run_repeats.dt.date(2031, 3, 5)
-    run_repeats.write_view(tmp_path, today)
+    run_repeats.write_view(tmp_path, today, exclude)
     import view_commit
     import view_status
     import yaml
     view = yaml.safe_load((tmp_path / "view.yaml").read_text())
+    assert view["tilts"].get("excludes", []) == ([exclude] if exclude else [])
     prose = (tmp_path / "prose.md").read_text()
     front = yaml.safe_load(prose.split("---\n")[1])
     assert view_status.compute_status(tmp_path, today).state == "active"

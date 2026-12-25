@@ -49,7 +49,7 @@ def copy_plugin(dest: Path) -> Path:
     return dest
 
 
-def write_view(folder: Path, today: dt.date) -> None:
+def write_view(folder: Path, today: dt.date, exclude: str = "") -> None:
     """Write a made-up house view that is active on `today`."""
     import yaml
     from view_commit import compute_view_hash, hash_prose_body
@@ -65,16 +65,39 @@ def write_view(folder: Path, today: dt.date) -> None:
                      "basis_statement": "Invented for a test.", "source_documents": [],
                      "parent_version_id": None, "uploaded_by": "test", "upload_timestamp": stamp,
                      "auto_expire_days": 90},
-        "tilts": {"regions": {"us": 1}, "sectors": {"materials": 1, "consumer_staples": -1}},
+        "tilts": replay_server.VIEW_TILTS | ({"excludes": [exclude], "exclude_reasons": ["Test"]} if exclude else {}),
         "excludes": [],
         "extraction": {"source_type": "manual", "extracted_at": stamp, "uploader_confirmed": True},
     }
     view["metadata"]["view_hash"] = compute_view_hash(view)
     body = ("\n# Made-up view for testing\n\nOverweight the United States and Materials. "
-            "Underweight Consumer Staples.\n")
+            "Underweight Consumer Staples, Industrials and Financials.\n" + (f"Exclude {exclude.title()}.\n" if exclude else ""))
     front = {"paired_yaml_hash": view["metadata"]["view_hash"], "prose_body_hash": hash_prose_body(body), **ids}
     (folder / "view.yaml").write_text(yaml.safe_dump(view, sort_keys=False))
     (folder / "prose.md").write_text("---\n" + yaml.safe_dump(front, sort_keys=False) + "---\n" + body)
+
+
+def write_policy(path: Path, today: dt.date) -> None:
+    """Write a made-up client policy with a range around every weight."""
+    import yaml
+
+    room = replay_server.POLICY_ROOM
+    dimensions = {name: {
+        "basis": "sleeve", "code_list": {"region": "parallax_region_v1", "sector": "gics_sector_v1"}[name],
+        "strategic_allocation": weights,
+        "allocation_bands": {k: {"min": round(w - room, 4), "max": round(w + room, 4)} for k, w in weights.items()},
+    } for name, weights in replay_server.POLICY_WEIGHTS.items()}
+    path.write_text(yaml.safe_dump({
+        "metadata": {"schema_version": 1, "policy_id": str(uuid.uuid5(uuid.NAMESPACE_URL, "replay-policy")),
+                     "policy_name": "Made-up policy for testing", "client_ref": "test-1", "supplied_by": "test",
+                     "supplied_at": f"{today}T09:00:00+08:00", "as_of_date": str(today - dt.timedelta(days=20)),
+                     "review_due": str(today + dt.timedelta(days=60)), "calibration_status": "heuristic_phase0"},
+        "mandate": {"base_currency": "USD", "strategic_allocation": {"equity": 1.0},
+                    "allocation_bands": {"equity": {"min": 0.95, "max": 1.0}},
+                    "tactical_overlay": {"enabled": True, "max_total_tilt": 0.2, "max_tracking_error": None},
+                    "prohibited_products": [], "sub_allocations": {"dimensions": dimensions}},
+        "adaptation": {"k_preset": "balanced", "k": None},
+    }, sort_keys=False))
 
 
 def expected_readings(skill: str, case: replay_server.Case) -> dict:
@@ -91,7 +114,7 @@ def session_env(work: Path, plugin: Path, skill: str, case: str, today: dt.date,
     view = work / "house-view"
     view.mkdir()   # empty means no view; without this setting a run would load the user's own
     if replay_server.CASES[case].view:
-        write_view(view, today)
+        write_view(view, today, replay_server.CASES[case].exclude)
     config = work / "mcp.json"
     config.write_text(json.dumps({"mcpServers": {"parallax": {
         "command": sys.executable, "args": [str(HERE / "replay_server.py"), case, today.isoformat()]}}}))
@@ -112,8 +135,12 @@ def session_env(work: Path, plugin: Path, skill: str, case: str, today: dt.date,
 
 def run_one(work: Path, plugin: Path, args, case: str, i: int, today: dt.date, label: str) -> None:
     work.mkdir()
+    book = replay_server.book_argument()
+    if replay_server.CASES[case].policy:
+        write_policy(work / "policy.yaml", today)
+        book += " policy=policy.yaml"
     done = subprocess.run(
-        ["bash", str(HERE / "run_rollout.sh"), replay_server.book_argument(), "en", f"{label}-{case}-{i}", args.model],
+        ["bash", str(HERE / "run_rollout.sh"), book, "en", f"{label}-{case}-{i}", args.model],
         cwd=work, env=session_env(work, plugin, args.skill, case, today, args.timeout),
         capture_output=True, text=True)
     saved = list((work / "evals" / "results").glob("*.stream.json"))

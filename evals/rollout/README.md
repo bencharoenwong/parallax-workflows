@@ -116,6 +116,8 @@ say those sections are unavailable.
 | `timeout` | one score call times out |
 | `broad_outlook` | one country outlook names no sector |
 | `house_view` | a house view is active |
+| `view_conflict` | a house view is active and a client policy is supplied, so a conflict counts as a flag |
+| `view_exclude` | a house view is active and excludes one region |
 
 In every case one holding has three flags and a score that fell and then partly recovered. Its
 status in `client-review` rests on how that trend is read.

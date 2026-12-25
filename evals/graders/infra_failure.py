@@ -60,6 +60,11 @@ _MCP_PROSE_RE = re.compile(
     re.I,
 )
 
+# A dropped connection. Other "API Error" texts, such as a report over the output limit, can be
+# the skill's own doing, so they stay gradeable.
+_DROPPED_RE = re.compile(
+    r"API Error: (?:Can.t reach the API server|The response stopped arriving|Connection refused)")
+
 _UNPARSED = object()
 
 
@@ -81,6 +86,18 @@ def _init_mcp_servers(raw: str) -> list | None:
         if isinstance(servers, list):
             return servers
     return None
+
+
+def _result_event(raw: str) -> dict:
+    """The stream's last `result` event, or {} when none parses."""
+    for line in reversed(raw.splitlines()):
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(event, dict) and event.get("type") == "result":
+            return event
+    return {}
 
 
 def _without_tool_results(event: dict) -> dict | None:
@@ -160,6 +177,7 @@ def detect_infra_failure(raw: str, result: Any = _UNPARSED) -> str | None:
     if result is _UNPARSED:
         if not _RESULT_RE.search(raw):
             return "no result event — run interrupted/aborted"
+        result = _result_event(raw)
     elif result is None:
         return "no result event — run interrupted/aborted"
     else:
@@ -167,6 +185,9 @@ def detect_infra_failure(raw: str, result: Any = _UNPARSED) -> str | None:
             return f"api error {result['api_error_status']}"
         if result.get("subtype") not in (None, "success"):
             return f"result subtype {result['subtype']}"
+    # A dropped connection ends the run with subtype "success" and no status code.
+    if result.get("is_error") and _DROPPED_RE.match(str(result.get("result", ""))):
+        return str(result["result"]).splitlines()[0][:160]
 
     servers = _init_mcp_servers(raw)
     if servers is not None:
