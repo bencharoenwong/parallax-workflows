@@ -38,7 +38,7 @@
     "parallax-client-review": {
       "plugin": true,
       "web": true,
-      "web_description": "RIA/wealth-advisor client portfolio review: analysis, redundancy, health flags, macro context, per-holding drill-down, and prioritized recommendations. Holdings as [{symbol, weight}].",
+      "web_description": "RIA/wealth-advisor client portfolio review: analysis, redundancy, health flags, macro context, per-holding drill-down, and holdings prioritized for review. Holdings as [{symbol, weight}].",
       "starts": {
         "rm": {
           "rank": 1,
@@ -237,7 +237,7 @@
       "web": false,
       "anchors_key": "pair-finder",
       "anchors": [
-        "^\\s{0,3}(?:#{1,4}\\s*.*\\b|\\*\\*\\s*)(?:verdict|top pair|pair finder)",
+        "^\\s{0,3}(?:#{1,4}\\s*.*\\b|\\*\\*\\s*)(?:closest match|pair finder)",
         "^\\s{0,3}(?:[-*]\\s*)?\\*\\*\\s*pair\\s*(?::\\*\\*|\\*\\*\\s*:)",
         "^\\s{0,3}(?:#{1,4}\\s+)?>?\\s*\\*\\*[^*]+\\*\\*\\s+pair finder\\b"
       ]
@@ -270,7 +270,7 @@
     "parallax-portfolio-checkup": {
       "plugin": true,
       "web": true,
-      "web_description": "Individual investor portfolio checkup: health flags, factor scores, redundancy, macro context, and plain-language recommendations. Holdings as [{symbol, weight}].",
+      "web_description": "Individual investor portfolio checkup: health flags, factor scores, redundancy, macro context, and plain-language questions to consider. Holdings as [{symbol, weight}].",
       "starts": {
         "wealth-advisor": {
           "rank": 2,
@@ -291,7 +291,7 @@
     "parallax-rebalance": {
       "plugin": true,
       "web": true,
-      "web_description": "Portfolio rebalancing analysis: current state, health flags, macro context, and a prioritized information-framed action list with score rationale. Holdings as [{symbol, weight}].",
+      "web_description": "Portfolio review against limits: health flags, score trends, macro context, and which holdings fall outside the limits you set. No buy or sell advice. Holdings as [{symbol, weight}].",
       "anchors_key": "rebalance",
       "anchors": [
         "^\\s{0,3}(?:#{1,4}\\s*.*\\b|\\*\\*\\s*)(?:portfolio rebalance|rebalance|current portfolio(?: assessment)?)\\b",
@@ -301,7 +301,7 @@
     "parallax-scenario-analysis": {
       "plugin": true,
       "web": true,
-      "web_description": "Stress a portfolio against a news event or scenario (rates +100bps, USD shock, 2008 replay): exposure, sector impact, most-exposed holdings, rotation candidates. Needs portfolio + scenario.",
+      "web_description": "Stress a portfolio against a news event or scenario (rates +100bps, USD shock, 2008 replay): exposure, sector impact, most-exposed holdings, rotation comparisons. Needs portfolio + scenario.",
       "starts": {
         "fund-manager": {
           "rank": 2,

@@ -920,3 +920,283 @@ def test_all_covered_dimensions_forced_resolves_partial_dimensions():
     result = adaptation.run_pipeline(policy, sample_exposures(), sample_tilts())
     assert result.fallback_tier == "partial_dimensions"
     assert {r.semantics for r in result.taa} == {"multiplier_fallback"}
+
+
+# ==========================================================================
+# Base weight plus the view's adjustment
+# ==========================================================================
+
+def _tech_book(tech: float) -> dict:
+    exposures = sample_exposures()
+    exposures["dimensions"]["sector"] = {
+        "information_technology": tech, "financials": 0.18,
+        "health_care": round(0.64 - tech, 4), "energy": 0.18,
+    }
+    exposures.pop("holdings", None)
+    return exposures
+
+
+def test_projected_target_is_policy_weight_plus_adjustment():
+    result = adaptation.run_pipeline(full_policy(), sample_exposures(), sample_tilts())
+    sized = [r for r in result.taa if r.desired_active is not None]
+    assert sized
+    for row in sized:
+        policy = row_by_key(result.drift, row.dimension, row.key).policy
+        assert row.projected_target == pytest.approx(policy + row.desired_active)
+
+
+def test_projected_target_does_not_depend_on_the_book():
+    # A weight tilted from the current holding would move after every trade.
+    targets = {
+        row_by_key(adaptation.run_pipeline(full_policy(), _tech_book(tech), sample_tilts()).taa,
+                   "sector", "information_technology").projected_target
+        for tech in (0.10, 0.30, 0.50, 0.60)
+    }
+    assert len(targets) == 1
+
+
+@pytest.mark.parametrize("sector", ["absent", {}])
+def test_projected_target_does_not_depend_on_which_dimensions_the_book_measured(sector):
+    # The tilt limit is shared by region and sector. A book that supplies no
+    # sector weights must leave the region rows with the same share of it.
+    policy = full_policy()
+    policy["mandate"]["tactical_overlay"]["max_total_tilt"] = 0.01
+    tilts = {"regions": {"us": 2}, "sectors": {"information_technology": -2}}
+    both = adaptation.run_pipeline(policy, sample_exposures(), tilts)
+
+    exposures = sample_exposures()
+    del exposures["dimensions"]["sector"]
+    if sector != "absent":
+        exposures["dimensions"]["sector"] = sector
+    exposures.pop("coverage", None)
+    exposures.pop("unmapped", None)
+    region_only = adaptation.run_pipeline(policy, exposures, tilts)
+
+    assert both.budget["cap_applied"] is True
+    assert {r.dimension for r in region_only.taa} == {r.dimension for r in region_only.drift} == {"region"}
+    assert region_only.budget == both.budget
+    region_rows = [r for r in both.taa if r.dimension == "region"]
+    assert region_rows
+    for row in region_rows:
+        other = row_by_key(region_only.taa, "region", row.key)
+        assert other.projected_target == row.projected_target
+        assert other.budget_scale == row.budget_scale
+    moved = sum(abs(r.projected_target - row_by_key(region_only.drift, "region", r.key).policy)
+                for r in region_only.taa)
+    assert 0 < moved < 0.01
+
+
+def test_projected_target_uses_the_capped_adjustment():
+    policy = full_policy()
+    policy["mandate"]["tactical_overlay"]["max_total_tilt"] = 0.01
+    result = adaptation.run_pipeline(policy, sample_exposures(), sample_tilts())
+    assert result.budget["cap_applied"] is True
+    moved = sum(abs(r.projected_target - row_by_key(result.drift, r.dimension, r.key).policy)
+                for r in result.taa if r.projected_target is not None)
+    assert moved == pytest.approx(0.01)
+
+
+def test_projected_target_is_none_when_the_adjustment_is_not_sized():
+    result = adaptation.run_pipeline(
+        load_policy("policy_weights_only.yaml"), sample_exposures(), sample_tilts())
+    assert result.taa
+    assert all(r.projected_target is None for r in result.taa)
+
+
+def test_tilt_with_no_policy_segment_is_disclosed():
+    tilts = {"regions": {"us": 1, "germany": -2}, "sectors": {"utilities": -1, "materials": 0}}
+    result = adaptation.run_pipeline(full_policy(), sample_exposures(), tilts)
+    rows = [r.detail for r in result.data_quality if r.kind == "tilt_without_policy_weight"]
+    assert len(rows) == 2
+    assert any("germany" in d for d in rows) and any("utilities" in d for d in rows)
+
+
+def test_broad_tilt_inherited_by_a_segment_is_not_disclosed_as_unused():
+    result = adaptation.run_pipeline(
+        india_policy(), india_exposures(), {"regions": {"em_ex_china": -1}})
+    assert row_by_key(result.taa, "region", "india").tilt == -1
+    assert not [r for r in result.data_quality if r.kind == "tilt_without_policy_weight"]
+
+
+@pytest.mark.parametrize("entry", ["leveraged_derivative", "XOM"])
+def test_prohibition_that_is_no_ric_or_isin_emits_not_checkable_row(entry):
+    policy = full_policy()
+    policy["mandate"]["prohibited_products"] = [entry, "XYZ.OQ"]
+    result = adaptation.run_pipeline(policy, sample_exposures(), {})
+    rows = [r for r in result.data_quality if r.kind == "hard_constraint_not_checkable"]
+    assert len(rows) == 1
+    assert entry in rows[0].detail and "XYZ.OQ" not in rows[0].detail
+
+
+# ==========================================================================
+# Hard limits that could not be checked, and inputs that must not pass silently
+# ==========================================================================
+
+def _not_checkable(policy: dict, exposures: dict | None = None) -> list[str]:
+    result = adaptation.run_pipeline(policy, exposures or sample_exposures(), {})
+    return [r.detail for r in result.data_quality if r.kind == "hard_constraint_not_checkable"]
+
+
+@pytest.mark.parametrize("entry", ["U.S. tobacco", "Leveraged ETFs, e.g. 3x", "private placements, etc."])
+def test_prohibition_text_containing_a_period_is_not_taken_for_a_ric(entry):
+    policy = full_policy()
+    policy["mandate"]["prohibited_products"] = [entry]
+    assert any(entry in d for d in _not_checkable(policy))
+
+
+@pytest.mark.parametrize("entry,held", [
+    ("AAPL.OQ", "AAPL.O"), ("BRK.B", "BRKb.N"), ("AAPL", "AAPL.O"), ("BRK-B", "BRKb.N"),
+    ("0700.HK", "700.HK"),
+])
+def test_prohibition_resembling_a_held_symbol_is_disclosed(entry, held):
+    policy = full_policy()
+    policy["mandate"]["prohibited_products"] = [entry]
+    exposures = sample_exposures()
+    exposures["holdings"][0]["symbol"] = held
+    rows = _not_checkable(policy, exposures)
+    assert len(rows) == 1 and entry in rows[0] and held in rows[0] and "ISIN" in rows[0]
+
+
+def test_every_other_listing_of_a_prohibited_symbol_is_named():
+    policy = full_policy()
+    policy["mandate"]["prohibited_products"] = ["AAPL.O"]
+    exposures = sample_exposures()
+    exposures["holdings"][1]["symbol"] = "AAPL.MX"
+    rows = _not_checkable(policy, exposures)
+    assert len(rows) == 1 and "AAPL.MX" in rows[0]
+
+
+@pytest.mark.parametrize("entry", ["non-U.S", "Reg.S", "U.S"])
+def test_short_text_with_a_period_is_not_taken_for_a_ric(entry):
+    policy = full_policy()
+    policy["mandate"]["prohibited_products"] = [entry]
+    assert any(entry in d for d in _not_checkable(policy))
+
+
+@pytest.mark.parametrize("entry,held", [("GAZP.MM", None), ("xom", "XOM"), ("BT-A.L", None)])
+def test_prohibition_that_was_matched_is_not_disclosed(entry, held):
+    policy = full_policy()
+    policy["mandate"]["prohibited_products"] = [entry]
+    exposures = sample_exposures()
+    if held:
+        exposures["holdings"][0]["symbol"] = held
+    assert _not_checkable(policy, exposures) == []
+
+
+@pytest.mark.parametrize("entry", [{"isin": "US0378331005"}, 123, None, True, "", ["AAPL.O"]])
+def test_prohibition_that_is_not_text_is_a_blocking_error(entry):
+    policy = full_policy()
+    policy["mandate"]["prohibited_products"] = ["GAZP.MM", entry]
+    result = adaptation.run_pipeline(policy, sample_exposures(), {})
+    assert result.fallback_tier == "no_policy"
+    assert any(e.path == "mandate.prohibited_products[1]" for e in result.errors)
+
+
+@pytest.mark.parametrize("value", ["false", "no", 0])
+def test_overlay_enabled_must_be_a_boolean(value):
+    policy = full_policy()
+    policy["mandate"]["tactical_overlay"]["enabled"] = value
+    paths = [e.path for e in adaptation.validate_policy(policy)]
+    assert "mandate.tactical_overlay.enabled" in paths
+
+
+def test_tilt_limit_must_be_finite():
+    policy = full_policy()
+    policy["mandate"]["tactical_overlay"]["max_total_tilt"] = float("nan")
+    paths = [e.path for e in adaptation.validate_policy(policy)]
+    assert "mandate.tactical_overlay.max_total_tilt" in paths
+
+
+BAD_TILTS = [
+    {"tilts": {"regions": {"us": -2}}},
+    {"region": {"us": -2}},
+    {"regions": {"us": "-2"}},
+    {"regions": {"us": -5}},
+    {"regions": {"us": 0.5}},
+    {"regions": {"us": float("nan")}},
+    {"regions": ["us"]},
+    {"excludes": "energy"},
+    {"excludes": [{"sector": "energy"}]},
+]
+
+
+@pytest.mark.parametrize("tilts", BAD_TILTS)
+def test_malformed_view_tilts_are_rejected_and_never_dropped_silently(tilts, tmp_path: Path):
+    assert adaptation.validate_view_tilts(tilts)
+    result = adaptation.run_pipeline(full_policy(), sample_exposures(), tilts)
+    assert "invalid_view_tilts" in [r.kind for r in result.data_quality]
+    path = tmp_path / "tilts.json"
+    path.write_text(json.dumps(tilts))
+    proc = run_cli("--policy", str(FIXTURES / "policy_full.yaml"), "--view-tilts", str(path), "--json")
+    assert proc.returncode == 2
+    assert "view tilts" in proc.stderr
+
+
+def test_well_formed_view_tilts_are_accepted():
+    assert adaptation.validate_view_tilts(sample_tilts()) == []
+    assert adaptation.validate_view_tilts({}) == []
+
+
+@pytest.mark.parametrize("sector", ["absent", {}])
+def test_unmeasured_dimension_is_disclosed_and_never_reads_as_zero_held(sector):
+    exposures = sample_exposures()
+    del exposures["dimensions"]["sector"]
+    if sector != "absent":
+        exposures["dimensions"]["sector"] = sector
+    exposures.pop("coverage", None)
+    exposures.pop("unmapped", None)
+    result = adaptation.run_pipeline(full_policy(), exposures,
+                                     {"sectors": {"information_technology": -2}})
+    assert "dimension_not_measured" in [r.kind for r in result.data_quality]
+    assert {r.dimension for r in result.drift} == {r.dimension for r in result.taa} == {"region"}
+    assert "tilt_without_policy_weight" not in [r.kind for r in result.data_quality]
+
+
+def test_zero_tilt_is_the_same_as_no_tilt():
+    broad = adaptation.resolve_tilt("region", "germany", {"regions": {"europe": -2}})
+    assert adaptation.resolve_tilt("region", "germany", {"regions": {"europe": -2, "germany": 0}}) == broad == -2
+
+
+def test_broad_tilt_replaced_by_the_only_member_is_disclosed_as_unused():
+    tilts = {"regions": {"em_ex_china": 1, "apac_ex_japan": 1, "india": -1}}
+    result = adaptation.run_pipeline(india_policy(), india_exposures(), tilts)
+    unused = [r.detail for r in result.data_quality if r.kind == "tilt_without_policy_weight"]
+    assert any("em_ex_china" in d for d in unused) and any("apac_ex_japan" in d for d in unused)
+
+
+def test_rounding_noise_at_policy_weight_reads_as_at_policy_weight():
+    segment = adaptation.Segment("region", "us", 0.49 / 0.7, 0.5, 0.9)
+    row = adaptation.compute_drift([segment], {"region": {"us": 0.7}}, {"regions": {"us": -1}})[0]
+    assert 0.49 / 0.7 != 0.7
+    assert row.drift == 0.0
+
+
+def test_converted_range_edge_never_exceeds_the_whole_sleeve():
+    assert adaptation._convert_bands({"us": {"min": 0.3, "max": 0.65}}, 0.6)["us"] == {
+        "min": pytest.approx(0.5), "max": 1.0}
+
+
+def test_equity_range_is_disclosed_as_not_evaluated():
+    policy = full_policy()
+    equity = policy["mandate"]["strategic_allocation"]["equity"]
+    policy["mandate"]["allocation_bands"] = {"equity": {"min": equity - 0.1, "max": equity}}
+    result = adaptation.run_pipeline(policy, sample_exposures(), {})
+    assert "total_portfolio_range_not_evaluated" in [r.kind for r in result.data_quality]
+    del policy["mandate"]["allocation_bands"]
+    result = adaptation.run_pipeline(policy, sample_exposures(), {})
+    assert "total_portfolio_range_not_evaluated" not in [r.kind for r in result.data_quality]
+
+
+@pytest.mark.parametrize("current,band_min,band_max", [
+    (0.45, 0.27 / 0.6, None), (0.7, None, 0.7 - 1e-16), (0.45, 0.45 + 1e-15, None),
+])
+def test_rounding_noise_at_a_range_edge_is_not_a_breach(current, band_min, band_max):
+    policy = 0.5 if band_min else 0.6
+    assert not adaptation.band_status(current, policy, band_min, band_max).startswith("breach")
+
+
+@pytest.mark.parametrize("symbol", [None, "", 700])
+def test_holding_without_a_text_symbol_is_rejected(symbol):
+    exposures = sample_exposures()
+    exposures["holdings"][0]["symbol"] = symbol
+    assert any("holdings[0].symbol" in v for v in adaptation.validate_exposures(exposures))

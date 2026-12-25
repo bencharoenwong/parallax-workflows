@@ -50,8 +50,8 @@ mandate:
                                        # HARD. Same precedence tier as house-view excludes.
   max_position_weight: null            # OPTIONAL. Fraction in (0, 1] on the SLEEVE basis —
                                        # the largest weight any single holding may carry.
-                                       # null = no mandate cap. HARD. Enforced by the S3
-                                       # reconciliation solve only — S0-S2 diagnostics carry
+                                       # null = no mandate cap. HARD. Applied by
+                                       # /parallax-rebalance only — S0-S2 diagnostics carry
                                        # and validate it and emit a
                                        # `position_cap_not_evaluated` Data Quality row.
   sub_allocations:

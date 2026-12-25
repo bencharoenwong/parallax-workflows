@@ -30,7 +30,7 @@ render_view_conflict(kind, fields) -> str
 
 **Template:**
 
-> **House view note:** Active view is {direction} {subject} (set {effective_date}). {alignment_count} alignment{s} / {conflict_count} conflict{s} — {conflict_list}. {alignment_list_clause} Recommendation above is for research purposes; evaluate against your active view before acting. (For tilt origin, run `/parallax-load-house-view --why tilts.<path>`.)
+> **House view note:** Active view is {direction} {subject} (set {effective_date}). {alignment_count} alignment{s} / {conflict_count} conflict{s} — {conflict_list}. {alignment_list_clause} The analysis above is for research purposes; evaluate against your active view before acting. (For tilt origin, run `/parallax-load-house-view --why tilts.<path>`.)
 
 Where `{alignment_list_clause}` = `"Alignments: " + alignment_list + "."` if `alignment_count > 0`, else empty string. `{s}` = `""` if count == 1 else `"s"`.
 

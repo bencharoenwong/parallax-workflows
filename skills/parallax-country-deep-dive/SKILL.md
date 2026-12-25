@@ -1,6 +1,6 @@
 ---
 name: parallax-country-deep-dive
-description: "Country or region equity discovery: which equities screen strongest in a market — macro context, available equity coverage, top-scoring stocks, and investment opportunities via Parallax MCP tools. Anchored on the allocation question. NOT for macro regime reads ('what is the regime in [market]?' — use /parallax-macro-outlook), not for thematic screening (use /parallax-thematic-screen), not for single stock analysis (use /parallax-deep-dive)."
+description: "Country or region equity discovery: which equities screen strongest in a market — macro context, available equity coverage, and top-scoring stocks via Parallax MCP tools. Anchored on the screening question ('which stocks score highest in [country]?'); also answers 'what should I buy in [country]?' with a ranking and no buy advice. NOT for macro regime reads ('what is the regime in [market]?' — use /parallax-macro-outlook), not for thematic screening (use /parallax-thematic-screen), not for single stock analysis (use /parallax-deep-dive)."
 ---
 
 <!-- white-label: integration-pattern.md -->
@@ -9,7 +9,7 @@ description: "Country or region equity discovery: which equities screen stronges
 
 ## When not to use
 
-- Macro regime read ("what is the regime in [market]?") → use /parallax-macro-outlook — that skill answers the regime question for any of the 40+ covered markets (US included); this skill answers "what should I buy in [country/region]?"
+- Macro regime read ("what is the regime in [market]?") → use /parallax-macro-outlook — that skill answers the regime question for any of the 40+ covered markets (US included); this skill answers "which stocks score highest in [country/region]?"
 - Thematic screening across all markets → use /parallax-thematic-screen
 - Single stock analysis → use /parallax-deep-dive
 
@@ -17,11 +17,11 @@ description: "Country or region equity discovery: which equities screen stronges
 
 - Expected Parallax spend: **5 + 0.15N + 0.1 min(3,N) + Σ macro credits**: universe 5, N snapshots 0.1 each, N info checks 0.05 each, up to three score histories 0.1 each. With default N=5 and one market: **11.05 normally, up to 56.05 credits** if its omitted-component overview reassembles (5 normally/up to 50 per market). Each extra selected covered market adds 5 normally/up to 50 (maximum three); additional successful identity-resolution reads add 0.05 per symbol (`_parallax/token-costs.md`).
 - JIT-load `_parallax/parallax-conventions.md` for §0.0 pre-flight, §0.2 named-parameter discipline (`build_stock_universe(query=…)`, `macro_analyst(market=…)` with no `component`), §2 identity cross-check, §3 parallel execution, §4 fallbacks, §12 framing, §14 host primitives.
-- JIT-load `_parallax/house-view/loader.md` UNCONDITIONALLY: §5 rule 3, rule 6 and §6 apply with or without a view. With a view: §3 multipliers bias the Top Opportunities ranking (region/sector tilts) and §5 rendering applies; the country's own macro narrative is sovereign and untouched. Boundary with /parallax-macro-outlook: that skill's census is untilted by design — do not "harmonize" the two contracts.
+- JIT-load `_parallax/house-view/loader.md` UNCONDITIONALLY: §5 rule 3, rule 6 and §6 apply with or without a view. With a view: §3 multipliers bias the Top-Scoring Stocks ranking (region/sector tilts) and §5 rendering applies; the country's own macro narrative is sovereign and untouched. Boundary with /parallax-macro-outlook: that skill's census is untilted by design — do not "harmonize" the two contracts.
 - Smaller markets may have fewer scored equities; `list_macro_countries` confirms macro coverage (`check_macro_health` is DEPRECATED per its own tool description and returns the same markets list at the same cost — do not call both).
 - Apply `_parallax/white-label/integration-pattern.md` §2 (load), §5 (Branding Header), §7 (About This Report, with the unconditional currency line).
 
-Macro + equity opportunity analysis for a specific country or region.
+Macro context and a scored equity ranking for a specific country or region.
 
 ## Usage
 
@@ -63,11 +63,11 @@ Use `list_macro_countries` from Batch A to resolve exact covered market names. P
 
 ### Step 4 — Compute
 
-No deterministic helper. With a view, apply loader.md §3 multipliers to the verified composite scores and re-rank Top Opportunities; without one, rank by composite.
+No deterministic helper. With a view, apply loader.md §3 multipliers to the verified composite scores and re-rank Top-Scoring Stocks; without one, rank by composite.
 
 ### Step 5 — Compose
 
-Fill **Output Format** below in order: House View Preamble per loader.md §5.1; Branding Header per integration-pattern.md §5; §12 preface above Top Opportunities; `parallax-conventions.md §9.2` disclosure; disclaimer per loader.md §5 rule 5 when a view is active, otherwise `parallax-conventions.md §9.1`; audit entry per loader.md §6.1 always (`applied=false`, `applied_reason: "no_view"` when none; `ground_truth_mismatches` per §6.2 when any).
+Fill **Output Format** below in order: House View Preamble per loader.md §5.1; Branding Header per integration-pattern.md §5; §12 preface above Top-Scoring Stocks; `parallax-conventions.md §9.2` disclosure; disclaimer per loader.md §5 rule 5 when a view is active, otherwise `parallax-conventions.md §9.1`; audit entry per loader.md §6.1 always (`applied=false`, `applied_reason: "no_view"` when none; `ground_truth_mismatches` per §6.2 when any).
 
 ### Step 6 — Render (deterministic gate, mandatory)
 
@@ -91,8 +91,8 @@ The entire final message is that command's stdout. The stderr `[render-gate] WAR
 - **Economic Indicators** (macro_indicators, fixed_income, tactical highlights)
 - **Equity Coverage** (how many scored stocks, key sectors)
 - **Ground-truth Integrity** (only render if any mismatch detected — table: `input_ticker`, `returned_name`, `expected_name`, status, per loader.md §5 rule 3; mismatched rows show re-derived scores or "scores unavailable")
-- **Top Opportunities** (one-line informational preface per conventions §12 — this is an analytical ranking, not a trade instruction — then a table: symbol, name, sector, total score, key factor strengths — names are the `get_company_info` names-of-record; ⚠ MISMATCH rows flagged inline). Universe caveat: rankings cover listed equities with Parallax factor coverage only — funds/OEICs are not screened.
-- **Score Trends** (which top picks are improving vs. declining)
+- **Top-Scoring Stocks** (one-line informational preface per conventions §12 — this is an analytical ranking, not a trade instruction — then a table: symbol, name, sector, total score, key factor strengths — names are the `get_company_info` names-of-record; ⚠ MISMATCH rows flagged inline). Universe caveat: rankings cover listed equities with Parallax factor coverage only — funds/OEICs are not screened.
+- **Score Trends** (which top-scoring stocks are improving vs. declining)
 - **Investment Thesis** (synthesis: why this market, what factors favor it, key risks; if view active, frame in view-language — alignment vs misalignment with view tilts)
 - **About This Report** (always present): one line stating branding state per integration-pattern.md §7 markdown column (render per table; do not collapse). If a logo was skipped per the Branding Header rule, append `Logo on file: <basename>` as a second About This Report line. Always append the §7 currency line: `Currency: figures as reported by source data; no base-currency conversion applied.`
 
@@ -104,7 +104,7 @@ If active view: use the view-aware disclaimer per loader.md §5 rule 5. Otherwis
 ## Failure modes
 
 - Market not covered: Country Overview states it; Economic Indicators is unavailable; the equity sections still render if the universe returned.
-- Universe empty or thin: Equity Coverage states the count; Top Opportunities may be short and says so.
+- Universe empty or thin: Equity Coverage states the count; Top-Scoring Stocks may be short and says so.
 - ⚠ MISMATCH rows: recovered per rule 3 or shown as "scores unavailable", never ranked as authoritative.
 - House-view banner states `malformed` / `expired` / `critical`: the banner renders verbatim (conventions §0.3 item 4).
 - Host lacks a primitive: conventions §14.3, per primitive.
@@ -112,7 +112,7 @@ If active view: use the view-aware disclaimer per loader.md §5 rule 5. Otherwis
 ## Done when
 
 - First line is `## Country Overview` or the House View Preamble / Branding Header; every Output Format section rendered or marked unavailable with its reason.
-- Top Opportunities carries the §12 preface and names-of-record; ⚠ MISMATCH rows are marked; the ranking is tilt-adjusted only when a view is active.
+- Top-Scoring Stocks carries the §12 preface and names-of-record; ⚠ MISMATCH rows are marked; the ranking is tilt-adjusted only when a view is active.
 - When a view is active: the `view_status` banner appears verbatim; the Investment Thesis is framed in view language.
 - Audit entry appended per loader.md §6 (every run, including no-view).
 - The render gate ran and the reply is its stdout (or the §14.3 note is present in About This Report).

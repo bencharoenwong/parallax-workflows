@@ -1,6 +1,6 @@
 ---
 name: parallax-explain-portfolio
-description: "Reactive portfolio performance attribution: describe a drawdown using measured holding contributions and qualitative market/regime, factor/thematic, and stock-specific context. Also called 'drawdown attribution' or 'performance attribution' in PM/RIA vocabulary. Reports price/score divergence as an observation, competing explanations and unresolved evidence; it does not infer transience or investment actions from score stability. Triggered when a client asks 'why am I down X%?'. Holdings as [{symbol, weight}]. NOT for proactive health checks (use /parallax-portfolio-checkup), not for forward-looking reviews (use /parallax-client-review), not for hypothetical scenarios (use /parallax-scenario-analysis), not for trade recommendations (use /parallax-rebalance)."
+description: "Reactive portfolio performance attribution: describe a drawdown using measured holding contributions and qualitative market/regime, factor/thematic, and stock-specific context. Also called 'drawdown attribution' or 'performance attribution' in PM/RIA vocabulary. Reports price/score divergence as an observation, competing explanations and unresolved evidence; it does not infer transience or investment actions from score stability. Triggered when a client asks 'why am I down X%?'. Holdings as [{symbol, weight}]. NOT for proactive health checks (use /parallax-portfolio-checkup), not for forward-looking reviews (use /parallax-client-review), not for hypothetical scenarios (use /parallax-scenario-analysis), not for checking a book against your limits (use /parallax-rebalance)."
 ---
 
 <!-- white-label: integration-pattern.md -->
@@ -13,7 +13,7 @@ description: "Reactive portfolio performance attribution: describe a drawdown us
 - Scheduled client meeting prep → use /parallax-client-review
 - Hypothetical scenario / news event → use /parallax-scenario-analysis
 - Low-cost review of how a book did over a named past event, with fund look-through → use /parallax-event-review
-- Rebalancing trade recommendations → use /parallax-rebalance
+- Checking a book against limits you set → use /parallax-rebalance
 - Single stock analysis → use /parallax-stock-review
 
 ## Gotchas
@@ -91,7 +91,7 @@ Report observed score changes and price changes separately, with dates and the w
 
 ### Step 5 — Compose
 
-Fill **Output Format** below in order. What To Do names unresolved evidence, relevant risk/mandate checks and optional further investigation; stable scores, missing news or a price decline alone cannot justify hold/add/trim. If a view is active, distinguish institutional exposure alignment from evidence about returns or client objectives. House View Preamble per loader.md §5.1; Branding Header per integration-pattern.md §5; `parallax-conventions.md §9.2` disclosure; disclaimer per loader.md §5 rule 5 when a view is active, otherwise `parallax-conventions.md §9.1`; audit entry per loader.md §6. Tone calm and explanatory.
+Fill **Output Format** below in order. Further Checks names unresolved evidence, relevant risk/mandate checks and optional further investigation; stable scores, missing news or a price decline alone cannot justify hold/add/trim. If a view is active, distinguish institutional exposure alignment from evidence about returns or client objectives. House View Preamble per loader.md §5.1; Branding Header per integration-pattern.md §5; `parallax-conventions.md §9.2` disclosure; disclaimer per loader.md §5 rule 5 when a view is active, otherwise `parallax-conventions.md §9.1`; audit entry per loader.md §6. Tone calm and explanatory.
 
 ### Step 6 — Render (deterministic gate, mandatory)
 
@@ -115,7 +115,7 @@ The entire final message is that command's stdout. The stderr `[render-gate] WAR
 - **Factor Exposure** (observed factor-score changes and possible regime connections, without quantitative factor-return claims unsupported by a measured method; if view active, compare observed exposure to intended tilts)
 - **Top Detractors** (for each of top 3: observed return and score dates, supported news, competing explanations and unresolved evidence; view-exposure tags describe institutional positioning only)
 - **The Key Question: Noise or Signal?** (observational price/score summary with a per-holding pattern table, competing explanations, unknowns and the score-lag caveat; explicitly say the observations do not establish whether the loss is temporary or its cause)
-- **What To Do** (prioritized evidence checks and optional investigation grounded in the unresolved question; no hold/add/trim inference from price/score patterns; institutional alignment is separate from client objectives)
+- **Further Checks** (prioritized evidence checks and optional investigation grounded in the unresolved question; no hold/add/trim inference from price/score patterns; institutional alignment is separate from client objectives)
 - **About This Report** (always present): one line stating branding state per integration-pattern.md §7 markdown column (render per table; do not collapse). If a logo was skipped per the Branding Header rule, append `Logo on file: <basename>` as a second About This Report line.
 
 Append audit log entry per loader.md §6.

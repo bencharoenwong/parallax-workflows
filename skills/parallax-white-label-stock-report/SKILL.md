@@ -77,7 +77,10 @@ Every host interaction below is a host primitive from `parallax-conventions.md` 
 
 ### Step 0 — Pre-flight
 
-1. `discover-tools`: bind `search_stocks`, `get_stock_report`, and `check_job_status` to the exact callables exposed now. `get_stock_report` is async and returns within 45 s; a longer job returns a `job_id` with `status: "running"` instead of a report, and `check_job_status(job_id)` under the conventions §4 check budget is how to pick that job back up (see Failure modes) rather than concluding the report failed.
+1. `discover-tools`: bind `search_stocks`, `get_stock_report`, and `check_job_status` to the exact callables exposed now. `get_stock_report` is async and returns within 45 s; a longer job returns a `job_id` with `status: "running"` instead of a report, and `check_job_status(job_id)` under the conventions §4 check budget is how to pick that job back up (see Failure modes) rather than concluding the report failed. If discovery finds none, or every data call fails on sign-in or connection, a supplied report file or valid same-day cache still renders. Otherwise stop, say that Parallax is not connected, give the connect steps for this host from the list below and the command to rerun, and write no report from web search, other sources or memory.
+   - Claude Code: run `/mcp` and sign in to Parallax. If Parallax is not listed, first run `claude mcp add -s user --transport http parallax https://mcp.chicago.global/api/mcp`.
+   - claude.ai or the desktop app: open Customize → Connectors, connect `https://mcp.chicago.global/api/mcp`, then sign in.
+   - Other apps: add `https://mcp.chicago.global/api/mcp` as a connector and sign in.
    <!-- host-note -->
    Claude Code: `ToolSearch` with query `"+Parallax"` before the first Parallax call.
    <!-- /host-note -->

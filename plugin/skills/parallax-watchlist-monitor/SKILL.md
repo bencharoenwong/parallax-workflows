@@ -92,7 +92,7 @@ The entire final message is that command's stdout. The stderr `[render-gate] WAR
   - **Symbol** — score change, which factors moved, brief catalyst, ranking date.
 - **Price moves since ranking** (only with `price_check=true`; ranked per Step 4): **Symbol** — ranking date, price change since it labeled per conventions §16.2 step 2, and the line "Scores do not reflect this move." No factor directions and no adjusted scores (conventions §16).
 - **Stable Names** (one-liner each — "no score changes")
-- **Recommended Actions** (which score movers warrant a deeper look via /parallax-deep-dive; price-only symbols are not named here)
+- **Further Checks** (which score movers warrant a deeper look via /parallax-deep-dive; price-only symbols are not named here)
 - **About This Report** (always present, even when branding is default):
   - Use a real markdown heading: `## About This Report`
   - First line inside the section: render the loaded branding-state line from integration-pattern.md §7 (default Parallax only when the loader reports default; preserve custom/suppressed state).

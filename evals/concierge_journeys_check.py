@@ -455,7 +455,7 @@ def classify_denials(denials: list, bash_calls: list[dict], cwd: str | None = No
     ``plugin_dir`` when given (the gate must
     succeed; the audit, adaptation, coverage and reconcile helpers must run,
     since their nonzero exits are documented outcomes, loader §6 /
-    policy-loader.md §2 / policy-reconciliation.md step 3). Everything else,
+    policy-loader.md §2). Everything else,
     including a command that only mentions a helper without running it, is a
     command the model improvised (a doc-reading ``cd``/``sed`` chain, an
     ``echo $?`` suffix) and a warning: Claude Code's checker refuses such

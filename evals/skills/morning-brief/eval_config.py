@@ -33,7 +33,7 @@ _REQUIRED_SECTIONS = [
     "Market Regime",
     "Macro Snapshot",
     "Portfolio Factor Tilt",
-    "Action Items",
+    "Items to Review",
     "About This Report",
 ]
 _SECTION_LABELS = [
@@ -45,7 +45,7 @@ _SECTION_LABELS = [
     "Portfolio Factor Tilt",
     "Redundancy & Alignment Alerts",
     "Holding News",
-    "Action Items",
+    "Items to Review",
     "About This Report",
 ]
 
@@ -170,7 +170,7 @@ SPEC = EvalSpec(
         },
         {
             "id": "action_items_grounded",
-            "statement": "Action Items name SPECIFIC holdings, flags, or regime/macro signals — not generic advice.",
+            "statement": "Items to Review name SPECIFIC holdings, flags, or regime/macro signals — not generic advice.",
             "pass_when": "Each item points to a concrete trigger ('NVDA 15% weight + concentration', 'energy overweight into negative tactical outlook'); a generic 'monitor your portfolio' item FAILS.",
         },
     ],

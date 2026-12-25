@@ -37,7 +37,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 _REQUIRED_SECTIONS = [
     "Theme",
     "Universe Built",
-    "Top Picks",
+    "Top-Scoring Stocks",
     "Comparison Matrix",
     "Financial Snapshot",
     "Implementation Notes",
@@ -50,7 +50,7 @@ _SECTION_LABELS = [
     "Macro Context",
     "Plain-Language Summary",
     "Universe Built",
-    "Top Picks",
+    "Top-Scoring Stocks",
     "Thesis Works Against",
     "Comparison Matrix",
     "Financial Snapshot",

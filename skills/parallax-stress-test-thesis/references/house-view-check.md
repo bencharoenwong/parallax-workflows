@@ -1,13 +1,14 @@
 # House-View Cross-Check (optional, read-only, flag-only)
 
-Loaded only if an active house view exists at `~/.parallax/active-house-view/`. This is a
+Loaded only if the status helper (`loader.md` §1) reports a state other than `none`. This is a
 **read-only conflict flag**, not a tilt application: the house view is an *opinion*, and this skill
 tests an *argument against live data*. The view therefore never changes a Pass-1
 Supported/Contradicted/Unconfirmed status — it can only add a visible note where the thesis's own
 directional claims disagree with the firm's stated positioning.
 
-If `~/.parallax/active-house-view/view.yaml` does not exist, do nothing and render nothing — there
-is no view to cross-check, and its absence is not a caveat.
+On `state: none`, do nothing and render nothing — there is no view to cross-check, and its absence
+is not a caveat. Read the view files from the helper's `view_dir`. If the helper did not run, render
+the "House view not checked" line from `loader.md` §1.
 
 ## The no-write variance from loader.md §7 (deliberate, documented)
 

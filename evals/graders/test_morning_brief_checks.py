@@ -44,7 +44,7 @@ Momentum-tilted book, quality-led.
 ## Holding News
 NVDA: in-line print, guidance steady.
 
-## Action Items
+## Items to Review
 - NVDA 15% weight + concentration — review sizing.
 - Energy overweight into a negative tactical outlook.
 

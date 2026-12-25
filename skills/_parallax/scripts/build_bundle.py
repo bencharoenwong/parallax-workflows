@@ -411,7 +411,7 @@ def transform_macro_outlook(text: str) -> str:
     """Drop the routing line to an investor-profile skill the bundle excludes."""
     return _drop_line(
         text,
-        "- Regime-driven directional trade ideas for a specific ticker → "
+        "- Regime-theme exposure of a specific ticker → "
         "use /parallax-ai-soros",
         "macro-outlook ai-soros route")
 
@@ -420,7 +420,7 @@ def transform_thematic_screen(text: str) -> str:
     """Drop the routing line to an investor-profile skill the bundle excludes."""
     return _drop_line(
         text,
-        "- Regime-first or reflexivity-driven trade ideas "
+        "- Regime-first or reflexivity-driven screens "
         '(e.g., "trade ideas in current rates regime") → use /parallax-ai-soros',
         "thematic-screen ai-soros route")
 
@@ -549,13 +549,22 @@ def transform_concierge(text: str) -> str:
 
 _NEW_HERE = re.compile(r"(<!-- new-here:begin -->\n).*?(<!-- new-here:end -->)", re.S)
 
+_CONNECT_CLAUDE_CODE_PLUGIN = "- Claude Code: run `/mcp` and sign in to Parallax."
+_CONNECT_CLAUDE_CODE = (
+    f"{_CONNECT_CLAUDE_CODE_PLUGIN} If Parallax is not listed, first run "
+    f"`claude mcp add -s user --transport http parallax {PARALLAX_MCP_URL}`.")
+_CONNECT_OTHER = f"- Other apps: add `{PARALLAX_MCP_URL}` as a connector and sign in."
+_CONNECT_CLAUDE_AI = (f"- claude.ai or the desktop app: open Customize → Connectors, connect "
+                      f"`{PARALLAX_MCP_URL}`, then sign in.")
+_CONNECT_CLAUDE_AI_PLUGIN = (
+    "- claude.ai or the desktop app: open Customize → Plugins → Parallax → "
+    "Connectors, connect Parallax, then sign in.")
+_CONNECT_STEPS = "\n".join((_CONNECT_CLAUDE_CODE, _CONNECT_CLAUDE_AI, _CONNECT_OTHER))
 _CONNECT = {
-    "plugin": ("- claude.ai chat or Cowork: Customize → Plugins → Parallax → Connectors → "
-               "Connect, then sign in.\n- Claude Code: run `/mcp` and authenticate Parallax."),
-    "zip": (f"- claude.ai: Customize → Connectors → add custom connector "
-            f"`{PARALLAX_MCP_URL}`, then sign in."),
-    "repo": (f"- Claude Code: run `/mcp` and authenticate Parallax (server "
-             f"`{PARALLAX_MCP_URL}`)."),
+    "plugin": "\n".join((
+        _CONNECT_CLAUDE_CODE_PLUGIN, _CONNECT_CLAUDE_AI_PLUGIN, _CONNECT_OTHER)),
+    "zip": _CONNECT_STEPS,
+    "repo": _CONNECT_STEPS,
 }
 _HANDOFF = {
     "plugin": ('After availability and input checks pass, say "Running /<skill> now." and invoke it. If the host does not load it, '
@@ -1458,6 +1467,15 @@ def build_plugin() -> None:
         assemble_parallax_shared(skills_root)
         strip_unshipped_languages(skills_root, skills)
         filter_shipped_docs(skills_root / "_parallax", set(skills))
+
+        for rel in ("_parallax/parallax-conventions.md",
+                    "parallax-white-label-stock-report/SKILL.md"):
+            doc = skills_root / rel
+            text = doc.read_text(encoding="utf-8")
+            for old, new in ((_CONNECT_CLAUDE_CODE, _CONNECT_CLAUDE_CODE_PLUGIN),
+                             (_CONNECT_CLAUDE_AI, _CONNECT_CLAUDE_AI_PLUGIN)):
+                text = _swap(text, old, new, f"{rel} plugin connect step")
+            doc.write_text(text, encoding="utf-8")
 
         concierge = skills_root / "parallax-concierge" / "SKILL.md"
         if concierge.is_file():

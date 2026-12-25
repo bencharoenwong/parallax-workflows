@@ -40,7 +40,7 @@ Apply this check to every menu, table route, role default, follow-up, translatio
 
 1. Check the current distribution's eligible skills using `_parallax/manifest.json` when present, or the installed package's documented eligible set. `plugin` and `web` are distinct; a local source checkout is not an installed plugin or upload. Profiles and house-view operator sources are not in either general-release set. Beta requires explicit enablement; held entries are unavailable. Do not expand eligibility.
 2. Check the host's actual exposed skill catalog or skill-loading facility. Eligibility alone does not prove installation. On upload hosts, an eligible but not uploaded skill is not runnable. A source workflow may run only when source access is explicitly authorized and its instructions are loadable; source presence does not enable beta or held workflows. An interface specification without an executable workflow is not runnable even with source access; explain that boundary instead of invoking it.
-3. Before invocation, load the chosen workflow and check its required host primitives and exact discovered Parallax capabilities per conventions §0.1 and §14. Missing connector: give connect steps. Missing primitive: use that skill's documented fallback, or explain the unsupported result. Do not synthesize a callable or assume an alias is healthy.
+3. Before invocation, load the chosen workflow and check its required host primitives and exact discovered Parallax capabilities per conventions §0.1 and §14. Missing connector for a task that needs Parallax data: give connect steps and stop, with no view from web search, other sources or memory. Missing primitive: use that skill's documented fallback, or explain the unsupported result. Do not synthesize a callable or assume an alias is healthy.
 4. If eligibility, installation or capability cannot be checked, say "Availability not verified in this host" and explain the specific missing check. Do not advertise it as ready or say "Running". Offer a verified relevant alternative only when it answers the same question; otherwise stop with the limitation. Do not run paid probes merely to populate a greeting menu.
 
 No universal installed-skill API is assumed: use the host evidence actually exposed. A menu may describe eligible installed tasks while connection readiness is unverified, but label that state and verify before execution.
@@ -78,7 +78,7 @@ Route based on their answer (this table is internal routing — don't show it to
 
 | If they say… | Run |
 |---|---|
-| Quick read / buy-or-not question | `/parallax-stock-review` |
+| Quick read on a stock | `/parallax-stock-review` |
 | Deep dive / full analysis | `/parallax-deep-dive` |
 | Due diligence / research report | `/parallax-due-diligence` |
 | Earnings / accruals / red flags | `/parallax-earnings-quality` |
@@ -102,7 +102,7 @@ User picks Portfolio → ask only for missing task/input details:
 | Client meeting / RM prep | `/parallax-client-review` |
 | Morning brief / daily | `/parallax-morning-brief` |
 | Desk / multiple clients / who do I call | `/parallax-desk-call-list` |
-| Rebalance / trades | `/parallax-rebalance` |
+| Rebalance / check against limits | `/parallax-rebalance` |
 | Stress test / what if | `/parallax-scenario-analysis` |
 
 Load the selected workflow and ask for its required original inputs: holdings for a book, client books for a desk, holdings plus the shock/event for a scenario. Do not convert a desk into one portfolio or invent equal weights for a symbol list.
@@ -151,8 +151,9 @@ Role table (internal routing; show only the role labels):
 Hand-off: After availability and input checks pass, say "Running /<skill> now." and invoke it. If the host does not load it, give the one line to send, e.g. "run stock-review on AAPL". Never suggest installing it manually — the plugin already ships it.
 
 Connect steps:
-- claude.ai chat or Cowork: Customize → Plugins → Parallax → Connectors → Connect, then sign in.
-- Claude Code: run `/mcp` and authenticate Parallax.
+- Claude Code: run `/mcp` and sign in to Parallax.
+- claude.ai or the desktop app: open Customize → Plugins → Parallax → Connectors, connect Parallax, then sign in.
+- Other apps: add `https://mcp.chicago.global/api/mcp` as a connector and sign in.
 
 Integration pointer: the README section "Forking and Customizing", <https://github.com/bencharoenwong/parallax-workflows#forking-and-customizing>; for a white-label setup, run `/parallax-white-label-onboard`.
 <!-- new-here:end -->

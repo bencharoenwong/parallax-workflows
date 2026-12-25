@@ -1,6 +1,6 @@
 ---
 name: parallax-scenario-analysis
-description: "React to a news event or scenario: assess portfolio exposure, macro regime shift, sector impact, identify most-exposed holdings, find rotation candidates, and output an information-framed action analysis via Parallax MCP tools. Also surfaces under PM/RIA vocabulary: 'stress book', 'scenario suite', 'stress test' (e.g., rates +100bps, USD shock, 2008 / 2020 / 2022 replays). Requires a portfolio and a scenario description. NOT for routine morning briefs (use /parallax-morning-brief), not for macro outlook without a triggering event (use /parallax-macro-outlook), not for testing the reasoning of a written thesis (use /parallax-stress-test-thesis), not for stress-testing the house view itself (use /parallax-stress-house-view)."
+description: "React to a news event or scenario: assess portfolio exposure, macro regime shift, sector impact, list the most-exposed holdings to review, with comparison names (rotation candidates) on request, via Parallax MCP tools. Also surfaces under PM/RIA vocabulary: 'stress book', 'scenario suite', 'stress test' (e.g., rates +100bps, USD shock, 2008 / 2020 / 2022 replays). Requires a portfolio and a scenario description. NOT for routine morning briefs (use /parallax-morning-brief), not for macro outlook without a triggering event (use /parallax-macro-outlook), not for testing the reasoning of a written thesis (use /parallax-stress-test-thesis), not for stress-testing the house view itself (use /parallax-stress-house-view)."
 ---
 
 <!-- white-label: integration-pattern.md -->
@@ -22,12 +22,12 @@ description: "React to a news event or scenario: assess portfolio exposure, macr
 - Expected Parallax spend (`_parallax/token-costs.md`): `25.05 + 0.1P + 0.05I + 0.1T + 5S + Σ macro_cost` credits for two assessments (20), portfolio analysis (5), telemetry (0.05), P successful ETF probes, I identity reads, T equity trend reads and S sector news jobs (2–3). Ten equity holdings with ten identity/trend reads, S=2 and one explicit tactical market cost **41.55 credits before classification**; allow up to 1 more for ten probes (HTTP 4xx/5xx probes are free). Requested additions add `5U + 0.15C + 0.05F` for U universe jobs, C candidate snapshot/identity pairs (≤5 per candidate batch) and F summary financial reads (≤3). Explicit macro components cost 5; no-component summaries may cost up to 50 per market. Redundancy fallback adds 0.1 per successful selected holding (maximum 100, zero weights included); the >20 fan-out cap is not an absolute cost cap because flagged holdings and uncapped classification remain.
 - JIT-load `_parallax/parallax-conventions.md` for §0.0 pre-flight, §0.3 field-request integrity, §1 RIC resolution, §2 identity cross-check, §3 parallel execution, §4/§5 fallbacks, §12 framing, §14 host primitives.
 - JIT-load `_parallax/coverage-matrix.md`: factor scores are equity-only; every holding is classified via `etf_profile` before the per-equity fan-out.
-- JIT-load `_parallax/house-view/loader.md` if a view is present: portfolio-level consumer — §3 multipliers on replacement-candidate scoring, §4 (the user-supplied scenario is sovereign: a contradicting scenario surfaces a banner and the Action Analysis follows the scenario), §5, §6.
+- JIT-load `_parallax/house-view/loader.md` if a view is present: portfolio-level consumer — §3 multipliers on comparison-name scoring, §4 (the user-supplied scenario is sovereign: a contradicting scenario surfaces a banner and Holdings to Review follows the scenario), §5, §6.
 - `get_assessment` with a scenario-focused prompt is the core analytical engine and this skill's core job (conventions §4); `get_news_synthesis` may already surface the event — check before assuming the user's framing is complete; for a breaking event scores have not moved yet, for a historical one `get_score_analysis` shows what did.
 - FORWARD-LOOKING analysis — always caveat uncertainty.
 - Apply `_parallax/white-label/integration-pattern.md` §2 (load), §5 (Branding Header), §7 (About This Report).
 
-Something happened (or might happen). What's exposed? What shifts? What do I do?
+Something happened (or might happen). What's exposed? What shifts? What should you review?
 
 ## Usage
 
@@ -72,7 +72,7 @@ If scenario or selected portfolio is missing/ambiguous, ask one compact bundle o
 | `get_company_info` | per holding, all N in parallel | **Ground-truth name oracle** (conventions §2). Per-holding only — a comma-joined call fails empty on partial coverage. |
 | `build_stock_universe` | the beneficiary theme, only when rotation/additions were requested | Exposure-only requests skip universe search and candidate scoring/financials; offer that investigation only as an optional next question |
 
-**Batch B — after Step 3 clears the gate**, in one turn: `get_score_analysis` (4–8 weeks, typed int) per **equity, non-mismatched** holding; only when candidates were requested, `get_peer_snapshot` plus `get_company_info` for the top 5 beneficiary candidates from the universe, excluding unverified/mismatched candidates before ranking. Then `get_financials(statement="summary")` for the top 2–3 verified replacement candidates. Exposure-only tasks skip all of these candidate calls.
+**Batch B — after Step 3 clears the gate**, in one turn: `get_score_analysis` (4–8 weeks, typed int) per **equity, non-mismatched** holding; only when candidates were requested, `get_peer_snapshot` plus `get_company_info` for the top 5 beneficiary candidates from the universe, excluding unverified/mismatched candidates before ranking. Then `get_financials(statement="summary")` for the top 2–3 verified comparison names. Exposure-only tasks skip all of these candidate calls.
 
 ### Step 3 — Verify
 
@@ -86,11 +86,11 @@ If scenario or selected portfolio is missing/ambiguous, ask one compact bundle o
 
 No deterministic helper. Two `call-tool` `get_assessment` passes, both async (fire early; compose other sections while they run):
 1. **Exposure ranking** — prompt: the scenario; each equity, non-mismatched holding with sector and factor profile; ETF holdings with only independently verified per-instrument exposure when present; aggregate `sector_allocation` is whole-book information and never ETF look-through. Otherwise ETF sector exposure is unavailable, name that limitation; ⚠ MISMATCH holdings excluded entirely; ask: "Rank these holdings from most-exposed to least-exposed to this scenario. For each, explain the transmission mechanism (direct revenue impact, supply chain, regulatory, sentiment)."
-2. **Synthesis** — prompt: the scenario and its transmission mechanisms; the exposure ranking; macro regime and tactical outlook; replacement candidates and scores (with loader.md §3 multipliers applied to candidate scoring when a view is active); the active view (basis_statement + relevant tilts + the alignment-vs-contradiction flag); ask: "Given this scenario, which holdings' exposure the scenario most affects and what adjustment candidates follow, framed as information. Prioritize by urgency and magnitude of exposure."
+2. **Synthesis** — prompt: the scenario and its transmission mechanisms; the exposure ranking; macro regime and tactical outlook; comparison names and scores, if requested (with loader.md §3 multipliers applied to candidate scoring when a view is active); the active view (basis_statement + relevant tilts + the alignment-vs-contradiction flag); ask: "Given this scenario, which holdings does the scenario affect most, through which mechanism, and what evidence would confirm or weaken that? Order by magnitude of exposure. Do not suggest a trade, a weight or a trade size."
 
 ### Step 5 — Compose
 
-Fill **Output Format** below in order: House View Preamble per loader.md §5.1 with the "Scenario contradicts house view" line when applicable; Branding Header per integration-pattern.md §5; §12 preface and action-label framing in Action Analysis; `parallax-conventions.md §9.2` disclosure; disclaimer per loader.md §5 rule 5 when a view is active, otherwise the bespoke scenario disclaimer below; audit entry per loader.md §6.1 (every consume event).
+Fill **Output Format** below in order: House View Preamble per loader.md §5.1 with the "Scenario contradicts house view" line when applicable; Branding Header per integration-pattern.md §5; §12 preface and neutral status labels in Holdings to Review; `parallax-conventions.md §9.2` disclosure; disclaimer per loader.md §5 rule 5 when a view is active, otherwise the bespoke scenario disclaimer below; audit entry per loader.md §6.1 (every consume event).
 
 ### Step 6 — Render (deterministic gate, mandatory)
 
@@ -116,11 +116,11 @@ The entire final message is that command's stdout. The stderr `[render-gate] WAR
 - **Exposure Heat Map** (table: each equity holding ranked by exposure level — High/Medium/Low — with transmission mechanism. ETF holdings appear with verified per-instrument exposure or explicitly unknown sector exposure; whole-book sector weights must not be copied to individual ETFs; mismatched holdings are excluded.)
 - **Most Exposed** (the 2-3 holdings at greatest risk, with specific reasoning)
 - **Least Affected** (comparatively less exposed under this specific hypothesis, never “safe”; state uncertainty)
-- **Sector Rotation Thesis** (only if rotation/addition analysis was requested; otherwise “not requested — exposure analysis only”)
-- **Replacement Candidates** (only if requested; otherwise “not requested”; table: symbol, name, sector, total score, why it fits)
-- **Action Analysis** (prioritized, per conventions §12: exposure-reduction candidates, addition candidates, hold rationale — weight arithmetic framed as analysis, not instructions). Render the informational preface and action-label framing per `parallax-conventions.md` §12.
+- **Sector Effects** (which sectors the scenario helps or hurts, and why; only if rotation/addition analysis was requested; otherwise “not requested — exposure analysis only”)
+- **Names for Comparison** (only if requested; otherwise “not requested”; table: symbol, name, sector, total score, how the scenario reaches it). A comparison, never a suggested swap.
+- **Holdings to Review** (ordered by exposure to the scenario: holding, current weight, status (`flagged for further review` for each High or Medium holding in the Exposure Heat Map; list no Low holding), how the scenario reaches it, and what evidence would confirm or weaken that). Give no trade, target weight or trade size. Leave out any trade instruction in the assessment text. Render the informational preface and status labels per `parallax-conventions.md` §12.
 - **What to Watch** (2-3 signals that would confirm or invalidate this thesis)
-- **Confidence & Caveats** (how certain is this analysis, what could go wrong with the rotation)
+- **Confidence & Caveats** (how certain is this analysis, where the analysis could be wrong)
 - **About This Report** (always present): one line stating branding state per integration-pattern.md §7 markdown column (render per table; do not collapse). If a logo was skipped per the Branding Header rule, append `Logo on file: <basename>` as a second About This Report line.
 
 **AI-interaction disclosure (required regardless of view state):** Render `parallax-conventions.md §9.2` immediately above the disclaimer below.
@@ -136,7 +136,7 @@ If active view: use the view-aware disclaimer per loader.md §5 rule 5. Otherwis
 - A holding UNCHECKED (no `company_contribution` row, or no oracle): stays in the analysis with its identity stated as unconfirmed in Ground-truth Integrity; never treated as a pass.
 - ⚠ MISMATCH holding: fully excluded from Batch B and both assessment prompts; listed in Ground-truth Integrity.
 - >20 holdings: the fan-out cap with the skipped symbols named.
-- `get_assessment` pending or failed: Exposure Heat Map and Action Analysis render the §4 async note; Scenario Summary, Macro Regime Impact and Replacement Candidates still render.
+- `get_assessment` pending or failed: Exposure Heat Map and Holdings to Review render the §4 async note; Scenario Summary, Macro Regime Impact and Names for Comparison still render.
 - News pending: a supporting job; the §4 pending text with its `job_id` per §5; never holds the output.
 - House-view banner states `malformed` / `expired` / `critical`: the banner renders verbatim (conventions §0.3 item 4).
 - Host lacks a primitive: conventions §14.3, per primitive.
@@ -145,7 +145,7 @@ If active view: use the view-aware disclaimer per loader.md §5 rule 5. Otherwis
 
 - First line is `## Scenario Summary` or the House View Preamble / Branding Header; every Output Format section rendered or marked pending/unavailable with its reason.
 - Every holding is in the Exposure Heat Map (equity), listed as ETF exposure-limited, or in Ground-truth Integrity as ⚠ MISMATCH or UNCHECKED; none silently dropped.
-- Action Analysis carries the §12 preface; no imperative trade verbs.
+- Holdings to Review carries the §12 preface; no holding is given a label or an instruction to buy, sell, trim, exit, add, reduce, hold or reweight.
 - When a view is active: the `view_status` banner appears verbatim; a contradicting scenario is stated; audit entry appended per loader.md §6.
 - The render gate ran and the reply is its stdout (or the §14.3 note is present in About This Report).
 - `parallax-conventions.md §9.2` disclosure and the view-aware or scenario disclaimer are present; expected spend stated (Gotchas).

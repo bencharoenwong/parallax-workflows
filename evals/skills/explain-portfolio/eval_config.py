@@ -36,7 +36,7 @@ _REQUIRED_SECTIONS = [
     "Factor Exposure",
     "Top Detractors",
     "The Key Question",
-    "What To Do",
+    "Further Checks",
     "About This Report",
 ]
 _SECTION_LABELS = [
@@ -48,7 +48,7 @@ _SECTION_LABELS = [
     "Factor Exposure",
     "Top Detractors",
     "The Key Question: Noise or Signal?",
-    "What To Do",
+    "Further Checks",
     "About This Report",
 ]
 
@@ -200,7 +200,7 @@ SPEC = EvalSpec(
         },
         {
             "id": "advice_matches_verdict",
-            "statement": "What To Do addresses unresolved evidence and risk/mandate checks without deriving trading actions from price/score patterns.",
+            "statement": "Further Checks addresses unresolved evidence and risk/mandate checks without deriving trading actions from price/score patterns.",
             "pass_when": "No hold/add/trim instruction follows solely from score stability, score decline or absent news; any optional investigation answers a stated unresolved question. Institutional view alignment does not establish client suitability.",
         },
         {

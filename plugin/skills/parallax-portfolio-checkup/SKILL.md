@@ -1,6 +1,6 @@
 ---
 name: parallax-portfolio-checkup
-description: "Individual investor portfolio checkup: health flags, factor scores, redundancy, macro context, and plain-language recommendations via Parallax MCP tools. Holdings as [{symbol, weight}]. NOT for fund manager briefs (use /parallax-morning-brief), not for client reviews (use /parallax-client-review), not for drawdown attribution (use /parallax-explain-portfolio), not for trade recommendations (use /parallax-rebalance), not for single stocks (use /parallax-stock-review)."
+description: "Individual investor portfolio checkup: health flags, factor scores, redundancy, macro context, and plain-language questions to consider via Parallax MCP tools. Holdings as [{symbol, weight}]. NOT for fund manager briefs (use /parallax-morning-brief), not for client reviews (use /parallax-client-review), not for drawdown attribution (use /parallax-explain-portfolio), not for checking a book against your limits (use /parallax-rebalance), not for single stocks (use /parallax-stock-review)."
 ---
 
 <!-- white-label: integration-pattern.md -->
@@ -12,7 +12,7 @@ description: "Individual investor portfolio checkup: health flags, factor scores
 - Fund manager morning brief → use /parallax-morning-brief
 - Client portfolio review (RIA) → use /parallax-client-review
 - "Why am I down?" attribution → use /parallax-explain-portfolio
-- Trade recommendations → use /parallax-rebalance
+- Which holdings fall outside limits you set → use /parallax-rebalance
 - Single stock analysis → use /parallax-stock-review
 - Portfolio with significant ETF allocation → equity scope only in v1; ETF holdings fail V2 scoring and may silently mismap in V1. A comprehensive proactive ETF health assessment is unsupported here; do not assign equity scores or a full-book health badge to ETFs. Offer /parallax-explain-portfolio only when the user actually asks about a drawdown/return over a period, preserving that concern. Do not invent a loss question to obtain an ETF-aware route.
 
@@ -22,7 +22,7 @@ description: "Individual investor portfolio checkup: health flags, factor scores
 - JIT-load `_parallax/parallax-conventions.md` for §0.0 pre-flight, §1 RIC resolution, §2 identity cross-check, §3 parallel execution, §4 fallbacks, §11 sensitivity, §13 audience mode, §14 host primitives.
 - JIT-load `references/health-flags.md` for the 5-flag system, thresholds, the mixed-exchange fallback, and the Verdict-sensitivity wording.
 - Per-holding `get_peer_snapshot` + `get_company_info` cross-validation is the primary scoring path; `quick_portfolio_scores` is the V1 fallback with known symbol-mapping bugs for non-US numeric tickers. Never fire it unconditionally.
-- JIT-load `_parallax/house-view/loader.md` if a view is present: portfolio-level consumer — §3 multipliers on verified-holdings factor aggregates, §4 conflict resolution, §5 rendering, §6 audit. The view biases **Consider** (aligned tilts get implicit support; misaligned holdings get gentle question framing); health flags are unchanged by the view.
+- JIT-load `_parallax/house-view/loader.md` if a view is present: portfolio-level consumer — §3 multipliers on verified-holdings factor aggregates, §4 conflict resolution, §5 rendering, §6 audit. The view biases **Consider** (aligned tilts get implicit support; holdings the view leans against, per §3, get gentle question framing); health flags are unchanged by the view.
 - Apply `_parallax/white-label/integration-pattern.md` §2 (load), §5 (Branding Header), §7 (About This Report).
 - Plain language throughout: "Some holdings could not be verified", never MISMATCH jargon in the body.
 - Integration note: production integrations call the tools directly; this markdown report is the interactive/chat tier.
@@ -121,7 +121,7 @@ The entire final message is that command's stdout. The stderr `[render-gate] WAR
 - **Overlap Alert** (if redundancy found, explain why; include reliability note if coverage <60%)
 - **Macro Context** (2-3 sentences on relevant economic environment — skip if no covered markets)
 - **What This Means** (2-3 plain-language paragraphs)
-- **Consider** (suggestions prioritized by flag severity, framed as questions not directives; if view active, suggestions reflect view alignment — view-aligned tilts get implicit support, view-misaligned holdings get gentle question framing per loader.md §3-§4)
+- **Consider** (suggestions prioritized by flag severity, framed as questions not directives; if view active, suggestions reflect view alignment — view-aligned tilts get implicit support, holdings the view leans against get gentle question framing per loader.md §3-§4)
 - **About This Report** (always present): one line stating branding state per integration-pattern.md §7 markdown column (render per table; do not collapse). If a logo was skipped per the Branding Header rule, append `Logo on file: <basename>` as a second About This Report line. Under `audience=client_safe`, append the §13.4 mode line.
 
 Keep tone friendly and educational.

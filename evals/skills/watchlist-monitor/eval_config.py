@@ -33,7 +33,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 # which accepts either header.
 _REQUIRED_SECTIONS = [
     "Alerts",
-    "Recommended Actions",
+    "Further Checks",
     "About This Report",
 ]
 _SECTION_LABELS = [
@@ -42,7 +42,7 @@ _SECTION_LABELS = [
     "Watchlist Scan",
     "Alerts",
     "Stable Names",
-    "Recommended Actions",
+    "Further Checks",
     "About This Report",
 ]
 
@@ -135,8 +135,8 @@ SPEC = EvalSpec(
         },
         {
             "id": "actions_target_movers",
-            "statement": "Recommended Actions point to the names actually flagged as movers, not arbitrary or unchanged names.",
-            "pass_when": "Each name suggested for a deeper look appears among the alerted movers; stable names are not recommended for action.",
+            "statement": "Further Checks point to the names actually flagged as movers, not arbitrary or unchanged names.",
+            "pass_when": "Each name suggested for a deeper look appears among the alerted movers; stable names are not listed.",
         },
     ],
     tasks_path="evals/tasks/watchlist-monitor/core.jsonl",

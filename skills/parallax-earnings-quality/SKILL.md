@@ -102,7 +102,7 @@ The entire final message is that command's stdout. The stderr `[render-gate] WAR
 - **Red Flags** (specific items that warrant investigation)
 - **News Context** (any accounting-related developments)
 - **AI Assessment** (synthesized risk opinion)
-- **Recommended Actions** (what to monitor, what warrants deeper investigation)
+- **Further Checks** (what to monitor, what warrants deeper investigation)
 - **Branding Header** (only if `white_label_active` AND `client_name != ""`) — single line at the very top: `**<client_name>** earnings quality review`. Logo handling per integration-pattern.md §5.
 - **About This Report** (always present): one line stating branding state per integration-pattern.md §7. If a logo was skipped, append `Logo on file: <basename>` as a second About This Report line.
 

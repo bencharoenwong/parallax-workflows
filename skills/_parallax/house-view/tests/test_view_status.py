@@ -1,6 +1,7 @@
 """Unit tests for view_status."""
 from __future__ import annotations
 
+import json
 import sys
 from datetime import date
 from pathlib import Path
@@ -177,6 +178,24 @@ def test_json_round_trip(tmp_path: Path):
     assert d["view_name"] == "JSON Test"
     assert d["days_remaining"] == 60
     assert d["tilts_apply"] is True
+
+
+def test_cli_json_names_the_folder_it_resolved(tmp_path, monkeypatch, capsys):
+    """Consumers read the view from here, so they never guess the folder."""
+    monkeypatch.setenv("PARALLAX_HOUSE_VIEW_DIR", str(tmp_path / "hv"))
+    assert view_status.main(["--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["state"] == "none"
+    assert payload["view_dir"] == str(tmp_path / "hv")
+    assert view_status.main(["--json", "--dir", str(tmp_path)]) == 0
+    assert json.loads(capsys.readouterr().out)["view_dir"] == str(tmp_path)
+
+
+def test_loader_runs_the_status_helper_before_it_names_the_default_folder():
+    text = (Path(view_status.__file__).parent / "loader.md").read_text(encoding="utf-8")
+    section = text[text.index("## 1. Locating the active view"):text.index("## 2. ")]
+    assert section.index("view_status.py") < section.index("~/.parallax/active-house-view/")
+    assert "House view not checked" in section
 
 
 if __name__ == "__main__":

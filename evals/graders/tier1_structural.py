@@ -64,6 +64,32 @@ def _section_present(prose: str, heading: str) -> bool:
     return False
 
 
+_TRADE_VERB = re.compile(
+    r"\b(?:(?:trim|exit|reweight|(?<!best )buy|sell|reduc|add)"
+    r"(?:e|es|ed|s|ing|med|ming|ted|ting)?|sold|hold"
+    r"|increase(?!\s+in\b(?![^|\n]{0,40}\bto\s+\d+(?:\.\d+)?\s*%))|increasing|rotat(?:e|ing)"
+    r"|tak(?:e|ing)\s+(?:some\s+)?profits?"
+    r"|(?<!rate )cut(?!\s+(?:guidance|rates|costs|its|their|from)\b)(?:ting)?(?=\s+(?:back|your|the\s+(?:position|holding)|it(?!\s+close)"
+    r"|\W{0,2}[a-z0-9]{1,6}\.[a-z]{1,2})\b|\s[^|\n]{0,40}\bto\s+\d+(?:\.\d+)?\s*%))\b",
+    re.I,
+)
+# Exempt: an explicit denial of advice, up to the next stop or a turn such as ", but";
+# and the user's own quoted "reduce concentration" target.
+_NEGATED = re.compile(
+    r"\b(?:(?:not|never)\s+(?:advice|an instruction|a recommendation)"
+    r"|(?:does|do) not (?:tell|recommend))\b"
+    r"(?:(?!,?\s+(?:but|so|yet|however|instead)\b)[^.;|\n])*"
+    r"|[\"“]reduce concentration\b(?:(?!\b(?:trim|sell|exit|cut)|\d|\b[a-z0-9]{1,6}\.[a-z]{1,2}\b)[^\"”\n])*[\"”]",
+    re.I,
+)
+
+
+def trade_verb(text: str) -> str | None:
+    """Return the first word that tells the reader to trade, or None."""
+    hit = _TRADE_VERB.search(_NEGATED.sub("", text))
+    return hit.group(0) if hit else None
+
+
 def _section_text(prose: str, heading: str, labels: list[str]) -> str:
     """Return one section's text: from its label line to the next section's.
 

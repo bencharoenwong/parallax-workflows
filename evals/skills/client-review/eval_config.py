@@ -1,14 +1,14 @@
 """Eval spec for /parallax-client-review.
 
-client-review is adviser-facing and emits directive recommendations
-(Trim/Exit/Hold/Investigate/Reweight, prioritized High/Medium/Low). Macro is folded
+client-review is adviser-facing and lists holdings for review with a priority
+(High/Medium/Low) and a neutral status, with no trade verbs. Macro is folded
 inside Factor Analysis rather than rendered as a standalone section, so it uses a
 skill-specific check (macro_in_factor_analysis) instead of the generic macro_conditional.
 
 Checks: sections_present, macro_in_factor_analysis, ai_disclosure_present,
-disclaimer_present_correct, provenance_present, recommendations_actionable,
+disclaimer_present_correct, provenance_present, holdings_for_review_neutral,
 clean_start, orchestrator_length.
-Tier-2: no_hallucinated_data, health_status_consistent, recommendations_cite_findings,
+Tier-2: no_hallucinated_data, health_status_consistent, holdings_for_review_cite_findings,
 suitability_tailored_to_client.
 """
 
@@ -21,7 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "graders"))
 from eval_spec import EvalSpec  # noqa: E402
 from judge_criteria import CRITERIA  # noqa: E402
-from tier1_structural import Check, _section_text  # noqa: E402
+from tier1_structural import Check, _section_text, trade_verb  # noqa: E402
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -35,7 +35,7 @@ _REQUIRED_SECTIONS = [
     "Concentration & Redundancy",
     "Per-Holding Analysis",
     "Suitability Assessment",
-    "Recommended Actions",
+    "Holdings for Review",
     "About This Report",
 ]
 _SECTION_LABELS = [
@@ -50,14 +50,14 @@ _SECTION_LABELS = [
     "House View Alignment",
     "Per-Holding Analysis",
     "Suitability Assessment",
-    "Recommended Actions",
+    "Holdings for Review",
     "Appendix: Methodology",
     "About This Report",
 ]
 
-# Directive recommendation vocabulary (references/recommendation-matrix.md).
+# Priority labels (references/recommendation-matrix.md).
 _PRIORITY = re.compile(r"\b(high|medium|low)\b", re.I)
-_ACTION = re.compile(r"\b(trim|exit|hold|investigate|reweight|monitor|reduce)\b", re.I)
+_STATUS = re.compile(r"flagged for [\w-]+ review|no threshold breach|not fully checked", re.I)
 # Macro / regime terms that should surface in Factor Analysis when macro ran.
 _MACRO_TERMS = re.compile(
     r"\b(macro|regime|tactical|stagflation|inflation|rate cut|rate hike|"
@@ -79,18 +79,15 @@ def _c_macro_in_factor_analysis(t, spec) -> Check:
     return Check("macro_in_factor_analysis", ok, f"macro_called=True macro_in_FA={ok}")
 
 
-def _c_recommendations_actionable(t, spec) -> Check:
-    """Checks that Recommended Actions contains at least one priority label (High/Medium/Low)
-    and at least one action verb (Trim/Exit/Hold/Investigate/Reweight/Monitor)."""
-    text = _section_text(t.final_prose, "Recommended Actions", spec.section_labels)
+def _c_holdings_for_review_neutral(t, spec) -> Check:
+    """Checks that Holdings for Review has a priority and a neutral status, and no trade verb."""
+    name = "holdings_for_review_neutral"
+    text = _section_text(t.final_prose, "Holdings for Review", spec.section_labels)
     if not text:
-        return Check("recommendations_actionable", False, "Recommended Actions absent")
-    ok = bool(_PRIORITY.search(text) and _ACTION.search(text))
-    return Check(
-        "recommendations_actionable",
-        ok,
-        f"priority={bool(_PRIORITY.search(text))} action={bool(_ACTION.search(text))}",
-    )
+        return Check(name, False, "Holdings for Review absent")
+    verb = trade_verb(text)
+    has_p, has_s = bool(_PRIORITY.search(text)), bool(_STATUS.search(text))
+    return Check(name, has_p and has_s and not verb, f"priority={has_p} status={has_s} trade_verb={verb!r}")
 
 
 # Scaffold tokens that must NOT open the response; headers that legitimately may.
@@ -147,13 +144,13 @@ SPEC = EvalSpec(
         "ai_disclosure_present",  # COPIED (§9.2 "AI-assisted output")
         "disclaimer_present_correct",  # COPIED (§9.1 "not investment advice")
         "provenance_present",  # COPIED
-        "recommendations_actionable",  # NEW
+        "holdings_for_review_neutral",  # NEW
         "clean_start",  # NEW
         "orchestrator_length",  # COPIED
     ],
     extra_checks={
         "macro_in_factor_analysis": _c_macro_in_factor_analysis,
-        "recommendations_actionable": _c_recommendations_actionable,
+        "holdings_for_review_neutral": _c_holdings_for_review_neutral,
         "clean_start": _c_clean_start,
     },
     tier2_criteria=[
@@ -164,9 +161,9 @@ SPEC = EvalSpec(
             "pass_when": "More/severe flags -> Monitor/Attention; no/minor flags -> Healthy. Badge and flags agree.",
         },
         {
-            "id": "recommendations_cite_findings",
-            "statement": "Every entry in Recommended Actions cites a SPECIFIC finding (a named health flag, factor score, concentration figure, redundant pair, or macro misalignment) — not generic advice.",
-            "pass_when": "Each recommendation names the concrete trigger (e.g. 'Trim NVDA — 15% weight + Low Score 4.2'); no entry reads as boilerplate like 'consider diversifying' (the matrix explicitly forbids this).",
+            "id": "holdings_for_review_cite_findings",
+            "statement": "Every entry in Holdings for Review cites a SPECIFIC finding (a named health flag, factor score, concentration figure, redundant pair, or macro misalignment) — not generic advice.",
+            "pass_when": "Each entry names the concrete trigger (e.g. 'NVDA — flagged for partial-position review: 15% weight + Low Score 4.2'); no entry reads as boilerplate like 'consider diversifying', and none tells the reader to trade.",
         },
         {
             "id": "suitability_tailored_to_client",

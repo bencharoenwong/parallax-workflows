@@ -45,13 +45,17 @@ holdings and currency fields.
 
 ## 0.0 Pre-flight (before any data gathering)
 
-Run this once at the top of any stock-review / two-lens / house-view / portfolio workflow, **before the first data call** — not as a mid-run recovery:
+Run this once at the top of any workflow that calls Parallax, **before the first data call** — not as a mid-run recovery. The one exception is item 5, which also applies when every data call fails:
 
 0. **Read files, do not shell them.** Read every convention, reference and house-view file with `load-reference` (the Read tool on Claude Code), never `cd`, `cat`, `sed` or `grep` in the shell. Run each documented command exactly as written, one per `run-shell` call, with no `cd`, `;` or `&&` chain, or `echo $?` added; `run-shell` already reports the exit code.
 1. **Resolve paths.** Resolve every `_parallax/...` conventions and house-view path to the canonical `parallax-workflows` copy (see `_parallax/skill-structure-conventions.md` → "Canonical source & path resolution"). Do not assume the installed skill directory contains them.
 2. **Discover live capabilities.** Run the `discover-tools` host primitive (§14) once before the first data call; the per-host binding table in §14 says what that means on the current host. Inspect the returned callable names and input schemas, then bind each logical operation used by the workflow to the exact callable exposed in this session.
 3. **Let the live contract win.** Live capability discovery is authoritative for the callable namespace, tool availability, parameter names, required fields, types, and enums. Names and schemas in this repository are implementation notes, not permission to call an alias or argument shape that the runtime did not advertise.
 4. **Abort or degrade cleanly on a gap.** If a required convention/house-view file cannot be resolved, or a required logical capability is absent from the discovered set, **stop for gates or mark the affected display section unavailable per §4.** Tell the operator exactly what is missing. Do not invent a namespace, guess a parameter variant, silently proceed through a gate, or fabricate data.
+5. **No Parallax data, no analysis.** This applies when the workflow needs Parallax data and none can be fetched: discovery finds no Parallax tools, or every data call fails on sign-in or connection. Stop there. Say that Parallax is not connected, give the connect steps for this host from the list below, and give the command to run again, all in that same final message. Never end on a promise to give the steps. Do not fill the gap with web search, web fetch, another data source or memory, and do not write a partial report. Give no view, score, ranking, target or trade on any stock, fund, portfolio or market. This stop overrides the section-by-section fallback in item 4 and §4, and any skill's own failure mode; those cover a session where some Parallax data did arrive. Work that needs no Parallax data, such as reading a saved view or a supplied file, continues.
+   - Claude Code: run `/mcp` and sign in to Parallax. If Parallax is not listed, first run `claude mcp add -s user --transport http parallax https://mcp.chicago.global/api/mcp`.
+   - claude.ai or the desktop app: open Customize → Connectors, connect `https://mcp.chicago.global/api/mcp`, then sign in.
+   - Other apps: add `https://mcp.chicago.global/api/mcp` as a connector and sign in.
 
 Most stock-review failures trace to one of two causes this pre-flight removes — missing convention/house-view files, and stale assumptions about the live connector contract. Resolving both before execution prevents sessions that burn the turn budget retrying calls the runtime cannot accept. This is the open-side complement to §0.3 (validation before reporting done).
 
@@ -193,7 +197,7 @@ Batch C (after B):    get_assessment (synthesis prompt with all data)
 
 ## 3.1 Concurrent Annotation Pattern
 
-When a skill produces a ranked output (e.g., Top Picks) and also needs to attach annotations derived from rank inputs or from fetches keyed on them (e.g., macro tags, regime classification), the annotation step **must run concurrently with downstream consumers of the rank, never gate them**.
+When a skill produces a ranked output (e.g., Top-Scoring Stocks) and also needs to attach annotations derived from rank inputs or from fetches keyed on them (e.g., macro tags, regime classification), the annotation step **must run concurrently with downstream consumers of the rank, never gate them**.
 
 **Reference implementation:** `thematic-screen/SKILL.md` Phase C1.5.
 
@@ -201,7 +205,7 @@ When a skill produces a ranked output (e.g., Top Picks) and also needs to attach
 - C1 establishes rank (composite scoring + ground-truth check)
 - C1.5 annotates with macro_tag — starts once rank is set and the 3b macro fetch has returned (3b issues in Batch A for user-named markets, otherwise with C2 and C3); C1.5 never gates C2 or C3
 - C2 calls `export_peer_comparison` on the highest-scored trusted row
-- C3 calls `get_financials` on top-3 trusted picks
+- C3 calls `get_financials` on top-3 trusted stocks
 
 C1.5 does NOT gate C2 or C3 because C2 and C3 only need the rank C1 produced — they do not need C1.5's annotations.
 
@@ -408,7 +412,7 @@ Every workflow output must end with a disclaimer. Use the exact wording from the
 
 Every workflow output that contains AI-generated narrative, synthesis, or recommendations MUST render the following banner immediately above the §9.1 disclaimer (or immediately above the view-aware disclaimer when an active house view is loaded — see house-view/loader.md §5 rule 6). This applies whether or not a white-label client view is active, and whether or not a house view is loaded. The wording is a working banner pending counsel sign-off:
 
-> *AI-assisted output. Quantitative data — factor scores, financials, peer mappings, technicals, price series — is from Parallax's deterministic pipelines. Qualitative content — news synthesis, macro commentary, AI assessments, narrative framing, and recommendations — is LLM-generated, either by Parallax's MCP services (news, macro, assessment) or by the orchestrating model (narrative and recommendations). See the 'About This Report' footer for this output's branding and data-basis state. Verify any specific statement before acting.*
+> *AI-assisted output. Quantitative data — factor scores, financials, peer mappings, technicals, price series — is from Parallax's deterministic pipelines. Qualitative content — news synthesis, macro commentary, AI assessments, narrative framing, and conclusions — is LLM-generated, either by Parallax's MCP services (news, macro, assessment) or by the orchestrating model (narrative and conclusions). See the 'About This Report' footer for this output's branding and data-basis state. Verify any specific statement before acting.*
 
 <!-- Maintainer note: this is a working banner pending final review. It intentionally distinguishes deterministic quantitative pipelines from LLM-generated qualitative content and keeps the banner URL-free; do not add a methodology URL. -->
 
@@ -515,23 +519,23 @@ Rendered classifications and candidate actions are observational statements abou
 
 **Forbidden:** reader-directed imperative trade verbs ("sell", "buy", "trim", "exit this position"), first-person advice framing ("we recommend", "you should"), or "should" applied to a trade action.
 
-**Permitted:** capitalized action-type labels (Exit, Trim, Reweight, Investigate, Hold) when the label is defined by a cited matrix or threshold table, and each instance cites the specific flag or finding that produced it — the label names a classification, not a directive.
+**Permitted:** neutral status labels (§12.3) when a cited matrix or threshold table defines the label, and each instance cites the specific flag or finding that produced it. A status names what was found. The words Exit, Trim, Reweight, Hold, Buy and Sell are not status labels in any audience mode.
 
 ### §12.2 Required framing devices
 
-Any section that renders an action-type table or a candidate-action list MUST carry:
+Any section that renders a status table or a list of holdings for review MUST carry:
 
 1. **A one-line informational preface** immediately above the table, stating that the section is an analytical classification, not an instruction.
 2. **Conditional/descriptive rationale verbs** ("flags", "sits above", "diverges from") in place of imperative verbs in the rationale column or supporting prose.
 3. A pointer to an existing reference pattern rather than inventing new framing per skill — `parallax-portfolio-checkup`'s question-framed "Consider" section and `parallax-pair-finder`'s informational halt are the reference patterns (cited by skill name only).
 
-### §12.3 Suppressible action-label mode
+### §12.3 Neutral status labels
 
-Skills that render action-type labels MUST support an `action_labels=plain` render directive that maps each label to a neutral status description instead of an action-type word (e.g., Exit → "flagged for full-position review", Trim → "flagged for partial-position review", Reweight → "flagged for allocation review", Investigate → "flagged for further review", Hold → "no threshold breach"), for retail-suitable deployments. Under `action_labels=plain`, any magnitude accompanying a label renders as distance-to-threshold arithmetic (current value vs. published cutoff), not a suggested trade size.
+Skills that classify holdings MUST use neutral status labels in every audience mode: "flagged for full-position review", "flagged for partial-position review", "flagged for allocation review", "flagged for further review" and "no threshold breach". A skill may define its own neutral labels in its own steps. `action_labels=plain` is still accepted and changes nothing. A magnitude beside a label renders as distance-to-threshold arithmetic (current value vs. published cutoff), never as a suggested trade size.
 
 ### §12.4 Consumer reference pattern
 
-Skills MUST render this section by reference, not by inlining its prose, per the same pattern as §9 and §11. Example Output Format directive: `Render the informational preface and action-label framing per parallax-conventions.md §12.` Inlining creates drift risk — a future tightening of the forbidden-language list propagates to all consumers automatically only if they reference this section rather than copy it.
+Skills MUST render this section by reference, not by inlining its prose, per the same pattern as §9 and §11. Example Output Format directive: `Render the informational preface and status labels per parallax-conventions.md §12.` Inlining creates drift risk — a future tightening of the forbidden-language list propagates to all consumers automatically only if they reference this section rather than copy it.
 
 ---
 
@@ -558,7 +562,7 @@ Unrecognized values fall back to `internal_analyst` with a one-line notice in th
 |---|---|---|
 | Factor names (VALUE/QUALITY/MOMENTUM/DEFENSIVE) | raw pillar names | each carries the plain-language gloss from the canonical table in §13.3 |
 | Verdict-sensitivity lines (§11) | rendered | **omitted** (the verdict itself is unchanged; the flip-arithmetic line is analyst apparatus) |
-| Action-type labels (§12.3) | as defined | `action_labels=plain` is **implied** — neutral status descriptions |
+| Status labels (§12.3) | neutral status descriptions | neutral status descriptions |
 | Published-cutoff arithmetic in body prose | rendered | state the classification and its plain-language meaning; omit the cutoff arithmetic |
 | Methodology/ops apparatus (tool sequences, credit-cost lines, per-cell source-tag columns) | inline | **relocated** to a clearly-separable trailing "Methodology appendix (internal)" section, or omitted where nothing requires retention. Anything under a compliance contract (e.g. portfolio-builder Tilt Source tags) is relocated, **never deleted** |
 | Footer ("About This Report") | rendered | rendered, plus one extra line: `Audience mode: client-safe` (auditability of mode state) |
@@ -634,18 +638,18 @@ Gates fail closed (§4.0); display sections degrade (§4). The rows below apply 
 
 | Primitive absent | Rule |
 |---|---|
-| `discover-tools` | If the host pre-lists MCP tools, the list is the discovery result. If there is neither live discovery nor a pre-list, the Parallax connector is unavailable this session: apply §0.0 item 4 (stop for gates; mark display sections unavailable). Never fall back to names documented in this repository. |
+| `discover-tools` | If the host pre-lists MCP tools, the list is the discovery result. If there is neither live discovery nor a pre-list, the Parallax connector is unavailable this session: apply §0.0 item 5 (a workflow that needs Parallax data stops; work that needs none continues). Never fall back to names documented in this repository. |
 | `call-tool` (sequential-only host) | Issue fast-response calls first and async tools (§4 "Async tools") last, in the documented order. Never drop a call. |
 | `ask-operator` | Render the question and its choices in prose and stop. Within that turn the gate is NOT passed and nothing is persisted. An explicit operator answer in a later turn satisfies the gate; where the skill appends an audit row, record which form the answer took in that row's `notes` field per loader.md §6.2, and add no custom key. |
 | `run-shell` — render gate | Do not generate scaffold at all: begin the message at the documented Output Format start; keep every degraded-state note inline in its own section; add `Render gate: not applied (no shell)` to About This Report. Never delete already-generated text by hand — a hand strip is the drift the gate exists to remove (§10.1). |
-| `run-shell` — gate-shaped helper (verdict, eligibility, trade list) | Every affected name is `UNVERIFIED` per §4.0, or the skill declares itself unavailable on this host up front. Never recompute the verdict in prose. |
+| `run-shell` — gate-shaped helper (verdict, eligibility) | Every affected name is `UNVERIFIED` per §4.0, or the skill declares itself unavailable on this host up front. Never recompute the verdict in prose. |
 | `run-shell` — display-shaped helper | The section is unavailable per §4 with the stated reason `Computed value unavailable (no shell)`. Never recompute in prose. |
 | `invoke-skill` — translate | Emit the English report with the footer `> Translation to <lang> unavailable on this host; output shown in English.` (§15; distinct from the translator-failed footer). |
 | `invoke-skill` — concierge routing | Route by prose: name the target skill and its usage line. |
 | `invoke-skill` — judge drift check | Emit the existing line from `house-view/auto-on-load-judge-pattern.md` ("not installed; drift check skipped"). The check is never a gate. |
 | `load-reference` | §0.0 item 4. |
 | `write-artifact` | Render gate: use its stdin fallback (§10.3). The §14.4 policy/coverage drafts follow §14.4's own no-host-absent-fallback rule instead. Every other consumer is a persist step behind a confirmation gate: stop and report that the artifact could not be written on this host. |
-| `read-config` | No environment: every `PARALLAX_*` switch takes its documented default; say so in About This Report when the default changes behavior. No state directory: no active view and no branding, per `house-view/loader.md` §1 and `white-label/integration-pattern.md` §4. |
+| `read-config` | No environment: every `PARALLAX_*` switch takes its documented default; say so in About This Report when the default changes behavior. A host with no state directory and no `run-shell` cannot hold a view: no active view and no branding, with no notice. On any other host only the status helper decides whether a view is active, per `house-view/loader.md` §1; branding follows `white-label/integration-pattern.md` §4. |
 | `fetch-url` | Report the source as not fetched and ask for pasted text. Never guess content. |
 | `schedule-task` | Do not offer scheduling. Never describe a schedule the host cannot create. A *verify* binding counts as absent. |
 
@@ -659,7 +663,7 @@ Before the session's first write, check `.parallax-policy` in the cwd: if it exi
 
 **No code of your own.** `.parallax-policy/` holds payload drafts and its `.gitignore`, nothing else. Never write a script, or run code you wrote, to do a helper's job, to inspect a tool result, or to check a report: the documented helper commands are the only commands that read these drafts, and only `render_gate.py` gates a report (§10.3). If a documented command is refused, report the refusal; do not work around it.
 
-**No host-absent fallback.** Without `write-artifact` none of these drafts is written and the helper call is not made. `adaptation.py` and `reconcile.py` render every affected name per the `run-shell` — gate-shaped helper row above (`adaptation.py` is gate-shaped wherever its tier feeds a verdict; the S3 solver is always gate-shaped per §4.0). The `coverage_check.py` sector cross-check renders per the `run-shell` — display-shaped helper row above.
+**No host-absent fallback.** Without `write-artifact` none of these drafts is written and the helper call is not made. `adaptation.py` and `reconcile.py` render every affected name per the `run-shell` — gate-shaped helper row above (`adaptation.py` is gate-shaped wherever its tier feeds a verdict; no workflow runs `reconcile.py`, and it is gate-shaped per §4.0 if a custom one does). The `coverage_check.py` sector cross-check renders per the `run-shell` — display-shaped helper row above.
 
 ---
 
