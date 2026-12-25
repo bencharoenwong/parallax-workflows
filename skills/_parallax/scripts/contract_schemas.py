@@ -430,7 +430,7 @@ EXPORT_PEER_COMPARISON_JSON_SCHEMA = {
 
 # Corrected 2026-10-06 against a live probe (no longer PROVISIONAL): the live
 # shape is sector_concentration (dict of sector -> weight FRACTION, 0-1) +
-# industry_overlap + warnings + recommendations. There is no overlap_pairs,
+# industry_overlap + warnings + notes. There is no overlap_pairs,
 # coverage_pct, holdings_analyzed or holdings_total field anywhere live.
 #
 # Corrected 2026-10-07 to the live response shape: ``has_issues`` is tri-state,
@@ -463,7 +463,9 @@ CHECK_PORTFOLIO_REDUNDANCY_SCHEMA = {
     "sector_concentration": dict,
     "industry_overlap": (dict, OPTIONAL),
     "warnings": ([str], OPTIONAL),
-    "recommendations": ([str], OPTIONAL),
+    # Renamed from `recommendations` by parallax-mcp #120 (2026-12-11): the field now
+    # carries only data-coverage caveats and is empty on a normal result.
+    "notes": ([str], OPTIONAL),
 }
 
 

@@ -34,7 +34,7 @@
   "warnings": [
     "Only 40% of portfolio weight checked — cannot assess diversification"
   ],
-  "recommendations": [
+  "notes": [
     "Insufficient data coverage — retry later or check symbols with search_stocks"
   ]
 }
