@@ -27,6 +27,7 @@ All notable changes to `parallax-workflows`. Dates in YYYY-MM-DD.
 
 ### Fixed
 
+- `/parallax-client-review` gives the same priority for the same flags each time. A house-view conflict counts as one flag, so a holding with no other flag is Low, as in `/parallax-rebalance`. A holding that the view excludes or the client policy prohibits is High at any number of flags, and any other holding with no flags shows Low instead of a blank.
 - `/parallax-rebalance` and `/parallax-client-review` no longer use an old score-history row as a holding's score. A row counts only if it has the latest ranking date of a holding with a current score. A Macro Misalignment flag needs an outlook that names the holding's sector, and reads as not checked when the outlook names no sector.
 - `/parallax-rebalance` takes the status of each policy range from the policy helper.
 - The client-policy check compares the policy's review date with the Singapore calendar date, as house views already do.

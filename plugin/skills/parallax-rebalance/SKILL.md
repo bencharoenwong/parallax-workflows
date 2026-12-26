@@ -21,7 +21,7 @@ description: "Portfolio review against limits: health flags, score trends and ma
 - JIT-load _parallax/parallax-conventions.md for fallback patterns and parallel execution
 - JIT-load _parallax/house-view/loader.md FIRST; if active view present, follow §2 (validation), §3 (multipliers), §4 (conflict resolution), §5 (output rendering), §6 (audit). Always use an active view. Report where the book differs from it, and do not tell the user to close the gap.
 - When active view is present, use the view-aware disclaimer per loader.md §5 rule 5; otherwise use the standard disclaimer
-- JIT-load ../parallax-client-review/references/recommendation-matrix.md for priority classification. If missing, use inline fallback: High=3+ flags, Medium=2 flags, Low=1 flag
+- JIT-load ../parallax-client-review/references/recommendation-matrix.md for priority classification. If missing, use inline fallback: High=3+ flags or outside a limit, Medium=2 flags, Low=1 flag or none
 - Priority counts flags. It is not a signal to trade
 - Call `analyze_portfolio` at most once. Build its request from the discovered live schema and request only compact current-state/concentration blocks; never request rolling, drawdown, return-period, benchmark-price, or other daily time-series blocks in the normal rebalance path. If the capability is absent, the request cannot be mapped unambiguously, the response is oversized/truncated, or schema/field validation fails, do not retry it with a guessed shape — use discovered concentration/scoring fallbacks.
 - Call build_stock_universe only when the user asked for alternatives in this request (Batch C item 5)
