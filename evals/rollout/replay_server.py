@@ -72,6 +72,7 @@ class Case:
     view: bool = False   # an active house view is loaded
     policy: bool = False   # a client policy is supplied, so a view conflict can count as a flag
     exclude: str = ""    # the view excludes this region
+    prohibited: str = ""   # the client policy prohibits this holding
 
 
 CASES = {
@@ -82,6 +83,7 @@ CASES = {
     "house_view": Case("active house view", view=True),
     "view_conflict": Case("active house view and a client policy", view=True, policy=True),
     "view_exclude": Case("active house view that excludes one region", view=True, exclude="canada"),
+    "prohibited": Case("a client policy that prohibits one holding", policy=True, prohibited="ZQFM.TO"),
 }
 
 VIEW_TILTS = {"regions": {"us": 1}, "sectors": {"materials": 1, "consumer_staples": -1, "industrials": -1, "financials": -1}}
@@ -123,13 +125,14 @@ def expected(case: Case) -> dict[str, dict]:
         if h.market != case.broad and h.sector in OUTLOOKS[h.market][1]:
             flags.append("Macro Misalignment")
         key = sector_key(h.sector)
-        if case.policy and VIEW_TILTS["sectors"].get(key, 0) < 0 and held[key] >= POLICY_WEIGHTS["sector"][key]:
+        if case.view and case.policy and VIEW_TILTS["sectors"].get(key, 0) < 0 and held[key] >= POLICY_WEIGHTS["sector"][key]:
             flags.append("View Misalignment")
-        excluded = case.exclude == REGION_KEY[h.market]
-        if excluded:
+        barred = h.symbol == case.prohibited   # a limit, not a flag
+        if case.exclude == REGION_KEY[h.market]:
+            barred = True
             flags.append("View Excluded")
-        priority = "High" if excluded or len(flags) >= 3 else "Medium" if len(flags) == 2 else "Low"
-        out[h.symbol] = {"flags": sorted(flags), "priority": priority}
+        priority = "High" if barred or len(flags) >= 3 else "Medium" if len(flags) == 2 else "Low"
+        out[h.symbol] = {"flags": sorted(flags), "priority": priority, "barred": barred}
     return out
 
 

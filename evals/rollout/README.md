@@ -93,18 +93,20 @@ infra problem (inconclusive — fix the harness and re-run).
 `run_repeats.py` checks that a portfolio workflow gives the same answer each time for the same
 data, and that the answer follows the published flag conditions. For `rebalance` it checks each
 holding's flags and priority. `client-review` states flags in prose, so there it checks the
-priority only. For both it compares the health status and each holding's status between runs.
+priority, and the status of a holding that the view excludes, the policy prohibits, or only the view flags. For both it checks
+the health status, and compares every other status between runs.
 
 ```bash
 python3 evals/rollout/run_repeats.py rebalance --runs 5
 python3 evals/rollout/run_repeats.py client-review --cases base stale_score --runs 3
 ```
 
-It spends no Parallax credits. The only MCP server a run loads is `replay_server.py`, which
-serves invented companies. It does use model tokens: one `claude -p` session per case per run.
+It is set up to spend no Parallax credits. The only MCP server a run loads is `replay_server.py`,
+which serves invented companies. It does use model tokens: one `claude -p` session per case per run.
 It tests the generated `plugin/` folder, so rebuild that first. It loads no house view,
-branding or settings of your own, and passes on no `PARALLAX_*` variable. A session can still
-run Python and read files as you, so this is not a sandbox.
+branding or settings of your own. Of your environment it passes on only what a session needs to run
+and to sign in to Claude. To sign in through a cloud provider, add its variables to `_KEEP` in
+`run_repeats.py`. A session can still run Python and read files as you, so this is not a sandbox.
 
 The stand-in server has no news, assessment, outlook, financials or quick-score tool. Reports
 say those sections are unavailable.
@@ -118,8 +120,9 @@ say those sections are unavailable.
 | `house_view` | a house view is active |
 | `view_conflict` | a house view is active and a client policy is supplied, so a conflict counts as a flag |
 | `view_exclude` | a house view is active and excludes one region |
+| `prohibited` | a client policy prohibits one holding that has no flags |
 
-In every case one holding has three flags and a score that fell and then partly recovered. Its
+In every case but `timeout`, one holding has three flags and a score that fell and then partly recovered. Its
 status in `client-review` rests on how that trend is read.
 
 Each problem line starts with one word:

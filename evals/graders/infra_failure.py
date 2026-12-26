@@ -10,7 +10,8 @@ and averaged into another is worse than either verdict alone:
 
 * ``grade_corpus`` has only the raw stream.
 * ``runrecord`` has already parsed the ``result`` event and can read fields the
-  regexes cannot see (``api_error_status``, ``subtype``).
+  regexes cannot see. Only ``subtype`` still differs: a session that hit its turn
+  limit can be the skill's own doing, so ``grade_corpus`` fails it.
 
 Both call ``detect_infra_failure``; the parsed-result caller passes ``result=``
 to enable the extra checks. The stream-level rules are identical either way.
@@ -63,7 +64,9 @@ _MCP_PROSE_RE = re.compile(
 # A dropped connection. Other "API Error" texts, such as a report over the output limit, can be
 # the skill's own doing, so they stay gradeable.
 _DROPPED_RE = re.compile(
-    r"API Error: (?:Can.t reach the API server|The response stopped arriving|Connection refused)")
+    r"API Error: (?:Can.t reach the API server|Unable to connect to API|No internet route|Request timed out"
+    r"|Connection (?:refused|closed|lost)|Server error mid-response|Your computer went to sleep"
+    r"|The response (?:stopped arriving|stalled|stream was malformed)|Part of the response never arrived)")
 
 _UNPARSED = object()
 
@@ -88,7 +91,7 @@ def _init_mcp_servers(raw: str) -> list | None:
     return None
 
 
-def _result_event(raw: str) -> dict:
+def result_event(raw: str) -> dict:
     """The stream's last `result` event, or {} when none parses."""
     for line in reversed(raw.splitlines()):
         try:
@@ -177,14 +180,14 @@ def detect_infra_failure(raw: str, result: Any = _UNPARSED) -> str | None:
     if result is _UNPARSED:
         if not _RESULT_RE.search(raw):
             return "no result event — run interrupted/aborted"
-        result = _result_event(raw)
+        result = result_event(raw)
     elif result is None:
         return "no result event — run interrupted/aborted"
     else:
-        if result.get("api_error_status"):
-            return f"api error {result['api_error_status']}"
         if result.get("subtype") not in (None, "success"):
             return f"result subtype {result['subtype']}"
+    if result.get("api_error_status"):
+        return f"api error {result['api_error_status']}"
     # A dropped connection ends the run with subtype "success" and no status code.
     if result.get("is_error") and _DROPPED_RE.match(str(result.get("result", ""))):
         return str(result["result"]).splitlines()[0][:160]

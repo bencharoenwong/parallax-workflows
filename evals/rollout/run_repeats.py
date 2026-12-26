@@ -36,13 +36,18 @@ import replay_server  # noqa: E402
 SKILLS = ("rebalance", "client-review")
 _SGT = dt.timezone(dt.timedelta(hours=8))   # house views are dated on the Singapore calendar
 _BRANDING = re.compile(r"^_CONFIG_PATH: Path = .*$", re.M)
+# What a session may inherit: enough to run and to sign in to Claude. A session can run Python, so it
+# gets no other key, and no Parallax setting.
+_KEEP = re.compile(r"PATH|HOME|USER|LOGNAME|SHELL|TMPDIR|TERM|LANG|LC_\w+|SSL_CERT_\w+|NODE_EXTRA_CA_CERTS"
+                   r"|(?:HTTPS?|NO)_PROXY|(?:https?|no)_proxy|ANTHROPIC_\w+|CLAUDE_CONFIG_DIR|CLAUDE_CODE_OAUTH_TOKEN")
+TIMED_OUT = 124   # run_rollout.sh's exit code
 
 
 def copy_plugin(dest: Path) -> Path:
     """Copy plugin/ without its live server entry, and with the user's own branding off."""
     shutil.copytree(ROOT / "plugin", dest, ignore=shutil.ignore_patterns(".mcp.json", "__pycache__"))
     loader = dest / "skills" / "_parallax" / "white-label" / "loader.py"
-    text, n = _BRANDING.subn(f'_CONFIG_PATH: Path = Path("{dest / "no-branding.yaml"}")', loader.read_text())
+    text, n = _BRANDING.subn(f'_CONFIG_PATH: Path = Path({str(dest / "no-branding.yaml")!r})', loader.read_text())
     if n != 1:
         raise RuntimeError(f"expected one _CONFIG_PATH line in {loader}, found {n}")
     loader.write_text(text)
@@ -77,7 +82,7 @@ def write_view(folder: Path, today: dt.date, exclude: str = "") -> None:
     (folder / "prose.md").write_text("---\n" + yaml.safe_dump(front, sort_keys=False) + "---\n" + body)
 
 
-def write_policy(path: Path, today: dt.date) -> None:
+def write_policy(path: Path, today: dt.date, prohibited: str = "") -> None:
     """Write a made-up client policy with a range around every weight."""
     import yaml
 
@@ -95,18 +100,24 @@ def write_policy(path: Path, today: dt.date) -> None:
         "mandate": {"base_currency": "USD", "strategic_allocation": {"equity": 1.0},
                     "allocation_bands": {"equity": {"min": 0.95, "max": 1.0}},
                     "tactical_overlay": {"enabled": True, "max_total_tilt": 0.2, "max_tracking_error": None},
-                    "prohibited_products": [], "sub_allocations": {"dimensions": dimensions}},
+                    "prohibited_products": [prohibited] if prohibited else [], "sub_allocations": {"dimensions": dimensions}},
         "adaptation": {"k_preset": "balanced", "k": None},
     }, sort_keys=False))
 
 
 def expected_readings(skill: str, case: replay_server.Case) -> dict:
-    out: dict = {"health": None, "house view": "applied" if case.view else "not applied"}
+    # Every case has holdings with three or more flags.
+    out: dict = {"health": "attention", "house view": "applied" if case.view else "not applied"}
     for symbol, want in replay_server.expected(case).items():
         out[f"priority {symbol}"] = want["priority"].lower()
         out[f"status {symbol}"] = None
-        if skill == "rebalance":   # client-review states flags in prose, so only its priority is read
+        if skill == "rebalance":
             out[f"flags {symbol}"] = want["flags"]
+        # client-review states flags in prose. These two statuses show that a view or policy rule was applied.
+        elif want["barred"]:
+            out[f"status {symbol}"] = "flagged for full-position review"
+        elif want["flags"] == ["View Misalignment"]:
+            out[f"status {symbol}"] = "flagged for allocation review"
     return out
 
 
@@ -118,12 +129,10 @@ def session_env(work: Path, plugin: Path, skill: str, case: str, today: dt.date,
     config = work / "mcp.json"
     config.write_text(json.dumps({"mcpServers": {"parallax": {
         "command": sys.executable, "args": [str(HERE / "replay_server.py"), case, today.isoformat()]}}}))
-    # A session can run Python, so it must not inherit a Parallax key or the user's Parallax settings.
     # ZDOTDIR points zsh at an empty folder, because the user's own startup files can set the key again.
     startup = work / "no-shell-startup"
     startup.mkdir()
-    env = {k: v for k, v in os.environ.items()
-           if k not in ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT") and not k.startswith("PARALLAX_")}
+    env = {k: v for k, v in os.environ.items() if _KEEP.fullmatch(k)}
     return env | {
         "ROLLOUT_CMD": f"/parallax:parallax-{skill}", "ROLLOUT_PREFIX": skill,
         "ROLLOUT_TIMEOUT_SECONDS": str(timeout), "PLUGIN_DIR": str(plugin), "SETTING_SOURCES": "project",
@@ -133,11 +142,11 @@ def session_env(work: Path, plugin: Path, skill: str, case: str, today: dt.date,
     }
 
 
-def run_one(work: Path, plugin: Path, args, case: str, i: int, today: dt.date, label: str) -> None:
+def run_one(work: Path, plugin: Path, args, case: str, i: int, today: dt.date, label: str) -> int:
     work.mkdir()
     book = replay_server.book_argument()
     if replay_server.CASES[case].policy:
-        write_policy(work / "policy.yaml", today)
+        write_policy(work / "policy.yaml", today, replay_server.CASES[case].prohibited)
         book += " policy=policy.yaml"
     done = subprocess.run(
         ["bash", str(HERE / "run_rollout.sh"), book, "en", f"{label}-{case}-{i}", args.model],
@@ -149,6 +158,7 @@ def run_one(work: Path, plugin: Path, args, case: str, i: int, today: dt.date, l
     if not saved:   # a timed-out run leaves no file; an empty one makes the grader count it
         (RESULTS / f"{args.skill}_{label}-{case}-{i}_none.stream.json").write_text("")
     print(f"  {case} run {i}: exit {done.returncode}", file=sys.stderr, flush=True)
+    return done.returncode
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -169,11 +179,17 @@ def main(argv: list[str] | None = None) -> int:
         with ThreadPoolExecutor(args.jobs) as pool:
             jobs = [pool.submit(run_one, Path(tmp) / f"{case}-{i}", plugin, args, case, i, today, label)
                     for i in range(1, args.runs + 1) for case in args.cases]
-            for job in jobs:
-                job.result()
+            try:
+                codes = [job.result() for job in jobs]
+            except BaseException:   # Ctrl-C too: do not start the sessions still waiting
+                pool.shutdown(wait=False, cancel_futures=True)
+                raise
     expected = RESULTS / f"{args.skill}_{label}_expected.json"
     expected.write_text(json.dumps({c: expected_readings(args.skill, replay_server.CASES[c]) for c in args.cases}))
-    return grade_corpus.main([label, "--prefix", args.skill, "--results", str(RESULTS), "--expected", str(expected)])
+    code = grade_corpus.main([label, "--prefix", args.skill, "--results", str(RESULTS), "--expected", str(expected)])
+    if late := codes.count(TIMED_OUT):
+        print(f"  TIMEOUT: {late} of the infra fails ran out of time. A workflow that hangs looks like this too.")
+    return code
 
 
 if __name__ == "__main__":

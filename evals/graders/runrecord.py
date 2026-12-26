@@ -12,7 +12,7 @@ from dataclasses import dataclass, field, asdict
 from pathlib import Path
 
 from transcript import ToolCall, parse_stream_json
-from infra_failure import detect_infra_failure
+from infra_failure import detect_infra_failure, result_event
 import token_model
 
 # Run outcome classes. Only `ok` is aggregatable; `degraded` is retained and
@@ -78,23 +78,6 @@ class RunRecord:
         return json.dumps(asdict(self), sort_keys=True)
 
 
-def _find_result_event(raw: str) -> dict | None:
-    found = None
-    for line in raw.splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            event = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if not isinstance(event, dict):
-            continue
-        if event.get("type") == "result":
-            found = event
-    return found
-
-
 def _count_tool_errors(raw: str) -> int:
     errors = 0
     for line in raw.splitlines():
@@ -128,7 +111,7 @@ def from_stream_json(
     replicate: int = 0,
     usd_per_token: float = token_model.USD_PER_TOKEN,
 ) -> RunRecord:
-    result = _find_result_event(raw)
+    result = result_event(raw) or None
     rec = RunRecord(
         run_id=run_id,
         workflow=workflow,

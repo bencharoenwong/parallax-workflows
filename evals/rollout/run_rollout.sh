@@ -85,6 +85,32 @@ if os.environ.get("PLUGIN_DIR"):
 if os.environ.get("SETTING_SOURCES"):
     cmd.extend(["--setting-sources", os.environ["SETTING_SOURCES"]])
 
+proc = None
+pending = None   # a signal that came before the session could be stopped
+
+
+def kill_session():
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)   # its own process group, so a signal to ours misses it
+    except ProcessLookupError:
+        pass
+
+
+def stop(signum, _frame):
+    """Stop the session, then die of the same signal, so that a calling loop stops too."""
+    global pending
+    if proc is None:
+        pending = signum
+        return
+    kill_session()
+    signal.signal(signum, signal.SIG_DFL)
+    os.kill(os.getpid(), signum)
+
+
+for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+    if signal.getsignal(signum) is not signal.SIG_IGN:   # nohup ignores a hangup on purpose
+        signal.signal(signum, stop)
+
 with open(out, "w") as fh:
     proc = subprocess.Popen(
         cmd,
@@ -93,14 +119,13 @@ with open(out, "w") as fh:
         text=True,
         start_new_session=True,
     )
+if pending:
+    stop(pending, None)
 
 try:
     proc.wait(timeout=int(timeout_s))
 except subprocess.TimeoutExpired:
-    try:
-        os.killpg(proc.pid, signal.SIGKILL)
-    except ProcessLookupError:
-        pass
+    kill_session()
     proc.wait()
     try:
         os.unlink(out)

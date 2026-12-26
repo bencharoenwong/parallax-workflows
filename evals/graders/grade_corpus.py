@@ -32,12 +32,13 @@ sys.path.insert(0, str(_HERE.parent / "skills" / "stress-test-thesis"))
 from transcript import parse_stream_json  # noqa: E402
 from tier1_structural import Check, grade_tier1  # noqa: E402
 from eval_spec import load_spec  # noqa: E402
-from infra_failure import detect_infra_failure  # noqa: E402,F401
+from infra_failure import detect_infra_failure, result_event  # noqa: E402,F401
 
 _RESULTS = _HERE.parent / "results"
 
 # These checks describe a report with no house view: a view puts its banner first and has its own disclaimer.
 _NO_VIEW_CHECKS = {"clean_start", "disclaimer_present_correct"}
+_REPORT_START = re.compile(r"\s*(?:#|\*\*|>|Active house view)")
 _VIEW_DISCLAIMER = "This analysis reflects active house view"
 
 # --- pure helpers -----------------------------------------------------------
@@ -119,7 +120,8 @@ def check_expected(runs: list[dict], want: dict) -> tuple[list[str], list[str]]:
     """
     problems, notes = [], []
     for key in sorted({*want, *(k for r in runs for k in r)}):
-        counts = Counter(r.get(key, "UNREAD") for r in runs)
+        given = [r.get(key, "UNREAD") for r in runs]
+        counts = Counter(tuple(v) if isinstance(v, list) else v for v in given)
         shown = ", ".join(f"{_show(v)} x{n}" for v, n in counts.most_common())
         if "UNREAD" in counts:
             problems.append(f"UNREAD   {key}: {shown}")
@@ -175,6 +177,10 @@ def main(argv: list[str] | None = None) -> int:
         if expected.get(tid, {}).get("house view") == "applied":
             checks = [c for c in checks if c.name not in _NO_VIEW_CHECKS]
             checks.append(Check("view_disclaimer_present", _VIEW_DISCLAIMER in t.final_prose, "view disclaimer present"))
+            checks.append(Check("view_clean_start", bool(_REPORT_START.match(t.final_prose)), "opens with the report"))
+        end = result_event(raw)   # a complete report can come before the error
+        if end.get("is_error") or end.get("subtype", "success") != "success":
+            checks = [*checks, Check("run_ended_cleanly", False, "the session ended in an error")]
         fails = [c.name for c in checks if not c.passed]
         readings = read(t)
         by_id[tid].append(readings)
@@ -192,7 +198,8 @@ def main(argv: list[str] | None = None) -> int:
         want = {k: tuple(v) if isinstance(v, list) else v for k, v in want.items()}
         problems, notes = check_expected(runs, want) if runs else (["UNREAD   no graded run"], [])
         moved += len(problems)
-        print(f"\n--- {tid}: {len(runs)} run(s), {len(notes)} readings the same, {len(problems)} problem(s) ---")
+        print(f"\n--- {tid}: {len(runs)} run(s), {len(notes)} readings "
+              f"{'the same' if len(runs) > 1 else 'given, nothing to compare'}, {len(problems)} problem(s) ---")
         for line in problems:
             print(f"  {line}")
 
