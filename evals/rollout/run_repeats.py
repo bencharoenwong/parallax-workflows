@@ -106,8 +106,8 @@ def write_policy(path: Path, today: dt.date, prohibited: str = "") -> None:
     }, sort_keys=False))
 
 
-def expected_status(skill: str, want: dict) -> str | None:
-    """The first published status that fits a holding, or None where a mixed score trend decides it."""
+def expected_status(skill: str, want: dict) -> str | dict:
+    """The first published status that fits a holding, or the two it can be where a mixed score trend decides."""
     flags = want["flags"]
     if skill == "rebalance":   # parallax-rebalance/SKILL.md, Batch C item 4 "Status words"
         rows = (("outside your limit", want["barred"]),
@@ -119,12 +119,12 @@ def expected_status(skill: str, want: dict) -> str | None:
     # recommendation-matrix.md "Statuses"
     if want["barred"] or (len(flags) >= 3 and want["trend"] == "falling"):
         return "flagged for full-position review"
-    if len(flags) >= 3 and want["trend"] == "mixed":
-        return None
     if flags in (["Concentration"], ["View Misalignment"]):
         return "flagged for allocation review"
     if flags:
-        return f"flagged for {'partial-position' if 'Concentration' in flags else 'further'} review"
+        status = f"flagged for {'partial-position' if 'Concentration' in flags else 'further'} review"
+        open_to_reading = len(flags) >= 3 and want["trend"] == "mixed"
+        return {"one of": ["flagged for full-position review", status]} if open_to_reading else status
     return "not fully checked" if want["unchecked"] else "no threshold breach"
 
 

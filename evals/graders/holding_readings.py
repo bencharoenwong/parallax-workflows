@@ -18,7 +18,7 @@ _FLAG_NAME = re.compile("|".join(_FLAGS), re.I)
 _NEGATED = re.compile(
     r"\b(?:can)?not (?:be )?(?:fully )?(?:checked|scored|run|evaluated|assessed|flagged|triggered|tripped|raised)\b"
     rf"|\b(?:did|does|do) not\b|\bskipped\b|\bnot? (?:health )?(?:flags?|{_FLAG_NAME.pattern})\b"
-    rf"|(?:{_FLAG_NAME.pattern})\W{{1,3}}none\b|\b(?:no (?:other )?holdings?|none of)\b(?=.*(?:{_FLAG_NAME.pattern}))", re.I)
+    rf"|(?:{_FLAG_NAME.pattern})\W{{1,3}}none\b(?! other\))|\b(?:no (?:other )?holdings?|none of)\b(?=.*(?:{_FLAG_NAME.pattern}))", re.I)
 _LINKING = re.compile(r"\b(?:and|or|could|can|was|were|is|are|has|have|been|checks?)\b|[\s:,*/&]", re.I)
 _FIGURE = re.compile(r"[\d.%≤≥<>=()]")
 _CLAUSE_END = re.compile(r"[;.]\s|\bbut\b")
@@ -70,6 +70,9 @@ def _may_state_a_flag(before: str, negation: str, after: str) -> bool:
     between = _LINKING.sub("", " ".join(rest))
     if re.search("flagged|triggered", negation, re.I):
         between = _FIGURE.sub("", between)
+    if re.fullmatch(r"no (?:health )?flags?", negation, re.I) and any(
+            _names_a_flag(part) and not _NEGATED.search(part) for part in re.split(r"[,()]", after)):
+        return True   # "No health flags, View Misalignment"
     # Flags after a comma are part of a list when the text before the comma names one too.
     listed, _, last = after.partition(",")
     stated = any(_names_a_flag(part) and not _NEGATED.search(part) for part in last.split(","))
@@ -92,9 +95,9 @@ def _named_flags(text: str) -> set[str]:
 
 def _names_without_a_symbol(cell: str) -> bool:
     """Whether a list of holdings has an entry that is only a name, as in "ZQAC.O, Farrowgate Minerals"."""
-    if _BLANK.fullmatch(cell) or _NEGATED.search(cell):
-        return False
     listed = re.sub(r"\([^()]*\)", lambda m: m.group() if _SYMBOL.search(m.group()) else "", cell)
+    if _BLANK.fullmatch(cell) or _NEGATED.search(listed):
+        return False
     return any(re.fullmatch(r"\s*[A-Z][A-Za-z&.' -]*", entry) and not _SYMBOL.search(entry)
                for entry in re.split(r"[,;/+]|\band\b|<br ?/?>", listed))
 
@@ -126,6 +129,9 @@ def _flags_by_holding(section: str) -> dict[str, set[str]] | None:
                 return None
             if flags and (not named or (cells[0] != row[key] and len(named) > 1)):
                 # One flag per row, with several holdings.
+                listed = next((c for c in cells[1:] if _SYMBOL.search(c)), "")
+                if (no := _NEGATED.search(listed)) and _SYMBOL.search(listed[:no.start()]):
+                    return None   # "ZQAC.O, ZQCE.L (ZQGS.L not checked)": which of them have the flag is not clear
                 symbols = _SYMBOL.findall(" ".join(c for c in cells[1:] if not _NEGATED.search(c)))
                 first = next((c for c in cells[1:] if c not in ("", "-", "\u2013", "\u2014", "0")), "")
                 if not symbols and (_BLANK.fullmatch(first) or _NEGATED.search(first)):
@@ -140,8 +146,12 @@ def _flags_by_holding(section: str) -> dict[str, set[str]] | None:
                     if _FLAG_COLUMN.search(column) and not (_BLANK.fullmatch(cell) or _NOT_A_FLAG.fullmatch(cell)
                                                             or _NEGATED.search(cell) or _names_a_flag(cell)):
                         flags.add(f"unclear: {cell}")   # a flag under a name this reader does not know
-                    if not _BLANK.fullmatch(cell) and not _NEGATED.search(cell):
+                    negated = _NEGATED.search(cell)
+                    if not _BLANK.fullmatch(cell) and not negated:
                         flags |= _named_flags(column)
+                    elif (negated and _names_a_flag(column) and re.search("checked|scored|run|did not", negated.group(), re.I)
+                          and re.search(r"\d(?!\d* (?:day|week|month))", cell[:negated.start()])):
+                        flags.add(f"unclear: {column} {cell}")   # "4.1, not scored since" still gives a value
             if flags and not symbols:
                 return None
             for symbol in symbols:
@@ -163,7 +173,7 @@ def _status(cell: str) -> str:
     named = [s for s in _STATUSES if re.search(rf"\b{s}\b", plain)]
     if len(named) != 1 or ("review" in named[0] and any(r not in named[0] for r in _REVIEW.findall(plain))):
         return cell
-    # "No flag, score not checked" is not a clean result, so those two statuses must stand alone.
+    # "No flag, score not checked" is not a clean result, so "no flag" and "no threshold breach" must stand alone.
     if re.search(rf"\bno[tr]?\b.*{named[0]}", plain) or (named[0].startswith("no ") and plain != named[0]):
         return cell
     return named[0]

@@ -94,8 +94,8 @@ infra problem (inconclusive — fix the harness and re-run).
 data, and that the answer follows the published rules. For both workflows it checks the health
 status, and each holding's priority and status. For `rebalance` it also checks each holding's
 flags, which it reads from the tables under Health Flags. `client-review` states flags in prose,
-so they are not checked there. A status that rests on how a mixed score trend is read has no
-fixed answer. It is only compared between runs.
+so they are not checked there. A status that rests on how a mixed score trend is read must be
+one of the two that the rules allow, and the same in every run.
 
 ```bash
 python3 evals/rollout/run_repeats.py rebalance --runs 5
@@ -131,8 +131,9 @@ Each problem line starts with one word:
 - `WRONG`: at least one run differs from the answer that the data decides.
 - `UNREAD`: at least one report did not give the reading in a form the grader knows. Every flag
   reading is `UNREAD` when Health Flags states a flag that no table row gives to its holding, or
-  states one outside the holding tables without a symbol, as a general note on a cutoff does.
-- `DIFFERS`: the runs disagree on something the case has no fixed answer for, such as a status
+  states one outside the holding tables without a symbol, as a general note on a cutoff does, or
+  lists holdings beside a flag and denies something in the same cell.
+- `DIFFERS`: the runs disagree on something the case has no single answer for, such as a status
   that rests on a mixed score trend.
 
 A session that exits with an error is never a pass. When its report has no problem, the tool names

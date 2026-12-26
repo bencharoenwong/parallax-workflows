@@ -113,20 +113,22 @@ def stability(values: list) -> dict:
 def check_expected(runs: list[dict], want: dict) -> tuple[list[str], list[str]]:
     """Compare repeated runs of one case. Returns (problems, notes).
 
-    `want` holds the readings the case's data decides, and None for a reading that must be
-    there without a known answer. A problem is a reading that is wrong
-    against `want`, or that a run did not give (UNREAD): runs that all failed to parse do not
-    agree. A reading outside `want` that moves between runs is DIFFERS, also a problem.
+    `want` holds the readings the case's data decides, {"one of": [...]} where the rules allow
+    more than one, and None for a reading with no known answer. A problem is a reading that a
+    run did not give (UNREAD, as runs that all failed to parse do not agree), one that is wrong
+    against `want` (WRONG), or one that moves between runs (DIFFERS).
     """
     problems, notes = [], []
     for key in sorted({*want, *(k for r in runs for k in r)}):
         given = [r.get(key, "UNREAD") for r in runs]
         counts = Counter(tuple(v) if isinstance(v, list) else v for v in given)
         shown = ", ".join(f"{_show(v)} x{n}" for v, n in counts.most_common())
+        expected = want.get(key)
+        allowed = expected["one of"] if isinstance(expected, dict) else None if expected is None else [expected]
         if "UNREAD" in counts:
             problems.append(f"UNREAD   {key}: {shown}")
-        elif want.get(key) is not None and set(counts) != {want[key]}:
-            problems.append(f"WRONG    {key}: expected {_show(want[key])}, got {shown}")
+        elif allowed and not set(counts) <= set(allowed):
+            problems.append(f"WRONG    {key}: expected {' or '.join(map(_show, allowed))}, got {shown}")
         elif len(counts) > 1:
             problems.append(f"DIFFERS  {key}: {shown}")
         else:

@@ -107,7 +107,11 @@ def test_a_flag_in_an_unclear_clause_is_not_lost():
     *((f"| ZQFM.TO | {cell} | |", (f"unclear: {cell}",)) for cell in (
         "Outlook does not name a sector, Low Score (4.1)", "Low Score (4.1) and Value Trap not checked",
         "Not scored this week, Low Score (4.1)", "Not scored: last score is 7 weeks old, Low Score (4.1)",
+        "No health flags, Value Trap", "No flags (Value Trap)", "No flags except Value Trap",
         "Not Low Score (7.4), Concentration (18%)", "Low Score (3.2) - Value Trap not checked")),
+    ("| ZQFM.TO | No flags (Value Trap not checked) | |", ()),
+    ("| ZQFM.TO | Redundancy (none other) | |", ("Redundancy",)),
+    ("| ZQFM.TO | Redundancy: none other than a shared label | |", ()),
     ("| ZQFM.TO | Redundant pair | |", ("unclear: Redundant pair",)),
 ])
 def test_other_text_near_a_flag_does_not_hide_or_move_it(line, want):
@@ -148,6 +152,9 @@ _BY_FLAG = "| Flag | Holdings | Priority |\n|---|---|---|\n| Low Score | ZQAC.O,
     "| Value Trap | ZQAC.O, Farrowgate Minerals | Low |",
     "| Value Trap | ZQAC.O and ZQFM | Low |",
     "| Low Score | Farrowgate Minerals | Low |",
+    "| Value Trap | ZQAC.O, ZQFM.TO (ZQGS.L not checked) | Low |",
+    "| Value Trap | ZQAC.O, Farrowgate Minerals (trend not checked) | Low |",
+    "| Value Trap | ZQAC.O (ZQFM.TO also trips it; ZQGS.L not flagged) | Low |",
 )])
 def test_a_flag_that_no_row_gives_to_its_holding_leaves_every_flag_unread(flags):
     got = _read(flags)
@@ -164,6 +171,7 @@ def test_a_flag_that_no_row_gives_to_its_holding_leaves_every_flag_unread(flags)
     "View Misalignment: none",
     "View Excluded was not raised, and View Misalignment cannot be checked without a client policy.",
     "Redundancy check skipped.",
+    "Value Trap: none found. View Excluded: none in this book.",
     "ZQDS.O is not in the top three, so Redundancy does not apply.",
     "No flags: ZQFM.TO, ZQHI.N.",
     "The top three hold 48%, above 45%, so Concentration applies to ZQAC.O.",
@@ -173,6 +181,25 @@ def test_a_flag_that_no_row_gives_to_its_holding_leaves_every_flag_unread(flags)
 def test_a_note_that_adds_no_flag_keeps_the_table_reading(note):
     got = _read(f"{_ROWS}\n{note}")
     assert (got["flags ZQAC.O"], got["flags ZQFM.TO"]) == (("Concentration", "Low Score"), ())
+
+
+def test_a_note_beside_a_flagged_holding_does_not_hide_its_flag():
+    assert _read(_BY_FLAG + "| Value Trap | ZQFM.TO (trend not checked) | Low |")["flags ZQFM.TO"] == ("Value Trap",)
+
+
+def test_a_denial_in_the_basis_column_does_not_hide_a_flag_row():
+    got = _read("| Flag | Holdings | Basis |\n|---|---|---|\n| Concentration | ZQAC.O, ZQFM.TO "
+                "| ZQAC.O exceeds 15%; ZQFM.TO does not, but is in the top three |\n| Value Trap | Not checked for ZQFM.TO | |")
+    assert got["flags ZQAC.O"] == got["flags ZQFM.TO"] == ("Concentration",)
+
+
+@pytest.mark.parametrize("cell, want", [
+    ("4.1 (7 weeks old; not scored since)", ("unclear: low score 4.1 (7 weeks old; not scored since)",)),
+    ("not checked (last score is 7 weeks old)", ()), ("Last score 7 weeks old; not checked", ()),
+    ("7.4, not flagged", ()), ("7.4 (no flag)", ()), ("7.4 (does not apply)", ())])
+def test_a_value_in_a_flag_column_is_not_hidden_by_a_note_beside_it(cell, want):
+    got = _read(f"| Holding | Low Score | Redundancy |\n|---|---|---|\n| ZQAC.O | 3.2 | |\n| ZQFM.TO | {cell} | |")
+    assert (got["flags ZQAC.O"], got["flags ZQFM.TO"]) == (("Low Score",), want)
 
 
 @pytest.mark.parametrize("column", ["Flag", "Flags", "Health flags", "Triggered flags", "Flag(s)", "Flags triggered"])
@@ -251,8 +278,8 @@ _FLAGGED, _OUTSIDE, _DIFFERS, _LEANS = (
 
 @pytest.mark.parametrize("skill, base, changed", [
     # Worked by hand from recommendation-matrix.md "Statuses" and the served data. The score of ZQEH.N, which
-    # has three flags, fell and then partly recovered, so its status has no fixed answer.
-    ("client-review", {"ZQAC.O": _FULL, "ZQBF.N": _ALLOCATION, "ZQCE.L": _FULL, "ZQDS.O": _FURTHER, "ZQEH.N": None,
+    # has three flags, fell and then partly recovered, so either of two statuses is right.
+    ("client-review", {"ZQAC.O": _FULL, "ZQBF.N": _ALLOCATION, "ZQCE.L": _FULL, "ZQDS.O": _FURTHER, "ZQEH.N": {"one of": [_FULL, _FURTHER]},
                        "ZQFM.TO": _CLEAN, "ZQGS.L": _FURTHER, "ZQHI.N": _CLEAN},
      {"stale_score": {"ZQGS.L": _UNCHECKED}, "timeout": {"ZQEH.N": _FURTHER}, "broad_outlook": {"ZQCE.L": _PARTIAL},
       "house_view": {}, "view_conflict": {"ZQGS.L": _FULL, "ZQHI.N": _ALLOCATION}, "view_exclude": {"ZQFM.TO": _FULL},
@@ -275,11 +302,16 @@ def test_expected_statuses_match_a_hand_worked_table(skill, base, changed):
 
 def test_the_same_wrong_status_in_every_run_is_reported():
     want = run_repeats.expected_readings("client-review", run_repeats.replay_server.CASES["base"])
-    right = {k: v or "x" for k, v in want.items()}
+    right = want | {"status ZQEH.N": _FURTHER}
     wrong = {"status ZQAC.O": _CLEAN, "status ZQBF.N": _CLEAN, "status ZQHI.N": _FULL}
     assert grade_corpus.check_expected([right] * 3, want)[0] == []
     assert grade_corpus.check_expected([right | wrong] * 3, want)[0] == [
         f"WRONG    {k}: expected {want[k]}, got {v} x3" for k, v in wrong.items()]
+    assert grade_corpus.check_expected([right | {"status ZQEH.N": _FULL}], want)[0] == []
+    assert grade_corpus.check_expected([right | {"status ZQEH.N": _CLEAN}], want)[0] == [
+        f"WRONG    status ZQEH.N: expected {_FULL} or {_FURTHER}, got {_CLEAN} x1"]
+    assert grade_corpus.check_expected([right, right | {"status ZQEH.N": _FULL}], want)[0] == [
+        f"DIFFERS  status ZQEH.N: {_FURTHER} x1, {_FULL} x1"]
 
 
 def test_a_badge_is_not_read_from_an_ordinary_word():
@@ -348,8 +380,8 @@ def _stand_in(tmp_path, monkeypatch, priority="High", ending="", last_line=""):
     fake.write_text(_FAKE_CLAUDE.format(python=sys.executable) + last_line)
     fake.chmod(0o755)
     want = run_repeats.replay_server.expected(run_repeats.replay_server.CASES["base"])
-    rows = "\n".join(f"| {priority if s == 'ZQAC.O' else v['priority']} | {s} "
-                     f"| {run_repeats.expected_status('client-review', v) or 'x'} |" for s, v in want.items())
+    status = {s: run_repeats.expected_status("client-review", v) for s, v in want.items()} | {"ZQEH.N": "Flagged for further review"}
+    rows = "\n".join(f"| {priority if s == 'ZQAC.O' else v['priority']} | {s} | {status[s]} |" for s, v in want.items())
     (fake.parent / "ending.txt").write_text(ending)
     (fake.parent / "report.md").write_text(f"## Health Status: Attention\n\n## Holdings for Review\n\n| Priority | Holding | Status |\n|---|---|---|\n{rows}\n")
     monkeypatch.setenv("PATH", f"{fake.parent}{os.pathsep}{os.environ['PATH']}")
