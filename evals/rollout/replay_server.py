@@ -103,8 +103,14 @@ def sector_key(sector: str) -> str:
     return _SECTOR_KEY.get(sector, sector.lower().replace(" ", "_"))
 
 
+def trend(h: Holding) -> str:
+    """Which way the served total scores move: "falling", "rising", or "mixed" when they do both."""
+    totals = [_past(h, back)["total"] for back in reversed(range(WEEKS))]
+    return "falling" if totals == sorted(totals, reverse=True) else "rising" if totals == sorted(totals) else "mixed"
+
+
 def expected(case: Case) -> dict[str, dict]:
-    """Flags and priority per holding, from the flag conditions and this case's data."""
+    """Flags and priority per holding, and what its status rests on, from the flag conditions and this case's data."""
     top3 = sorted(BOOK, key=lambda h: -h.weight)[:3]
     crowded = sum(h.weight for h in top3) > 0.45
     held: dict[str, float] = {}
@@ -125,14 +131,17 @@ def expected(case: Case) -> dict[str, dict]:
         if h.market != case.broad and h.sector in OUTLOOKS[h.market][1]:
             flags.append("Macro Misalignment")
         key = sector_key(h.sector)
-        if case.view and case.policy and VIEW_TILTS["sectors"].get(key, 0) < 0 and held[key] >= POLICY_WEIGHTS["sector"][key]:
+        against = case.view and VIEW_TILTS["sectors"].get(key, 0) < 0
+        if against and case.policy and held[key] >= POLICY_WEIGHTS["sector"][key]:
             flags.append("View Misalignment")
         barred = h.symbol == case.prohibited   # a limit, not a flag
         if case.exclude == REGION_KEY[h.market]:
             barred = True
             flags.append("View Excluded")
         priority = "High" if barred or len(flags) >= 3 else "Medium" if len(flags) == 2 else "Low"
-        out[h.symbol] = {"flags": sorted(flags), "priority": priority, "barred": barred}
+        out[h.symbol] = {"flags": sorted(flags), "priority": priority, "barred": barred, "trend": trend(h),
+                         "unchecked": h.symbol in (case.stale, case.timeout) or h.market == case.broad,
+                         "leans_against": against and not case.policy}   # a note, given only without a policy
     return out
 
 
@@ -150,6 +159,17 @@ def _factors(h: Holding) -> dict[str, int]:
     i = BOOK.index(h)
     return {"value": h.value, "quality": 5 + i % 5, "momentum": 3 + i % 6, "defensive": 4 + i % 5,
             "tactical": 2 + i % 7}
+
+
+def _past(h: Holding, back: int) -> dict:
+    """Total and momentum `back` weeks before the latest row."""
+    # Half the book drifts down to today's score and half drifts up to it. MIXED falls and then
+    # partly recovers, so its trend is open to more than one reading.
+    change = (0.1 if BOOK.index(h) % 2 == 0 else -0.1) * back
+    if h.symbol == MIXED:
+        change = -0.5 * back if back < 4 else 0.1 * back - 1.9
+    now = _factors(h)["momentum"]
+    return {"total": round(min(10, max(0, h.total + change)), 1), "momentum": min(10, max(0, round(now + change)))}
 
 
 class Replay:
@@ -206,23 +226,13 @@ class Replay:
         return {"success": True, "symbol": h.symbol, "target_company": h.name,
                 "target_score": f"{h.total}/10", "peer_count": 0, "comparison": [row]}
 
-    def _past(self, h: Holding, back: int) -> dict:
-        """Total and momentum `back` weeks before the latest row."""
-        # Half the book drifts down to today's score and half drifts up to it. MIXED falls and then
-        # partly recovers, so its trend is open to more than one reading.
-        change = (0.1 if BOOK.index(h) % 2 == 0 else -0.1) * back
-        if h.symbol == MIXED:
-            change = -0.5 * back if back < 4 else 0.1 * back - 1.9
-        now = _factors(h)["momentum"]
-        return {"total": round(min(10, max(0, h.total + change)), 1), "momentum": min(10, max(0, round(now + change)))}
-
     def get_score_analysis(self, a):
         h = self._find(a["symbol"])
         if h is None:
             return _fail(f"No data found for {a['symbol']}")
         last = self.ranked - dt.timedelta(weeks=STALE_WEEKS if h.symbol == self.case.stale else 0)
         rows = [{"symbol": h.symbol, "date": (last - dt.timedelta(weeks=back)).isoformat(),
-                 **_factors(h), **self._past(h, back)} for back in reversed(range(WEEKS))]
+                 **_factors(h), **_past(h, back)} for back in reversed(range(WEEKS))]
         rows = rows[-int(a.get("weeks") or WEEKS):]
         return {"success": True, "symbol": h.symbol, "weeks": len(rows), "data": rows}
 

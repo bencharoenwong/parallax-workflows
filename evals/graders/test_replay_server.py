@@ -44,8 +44,8 @@ def test_base_answers_match_a_hand_worked_table():
     ("prohibited", {"ZQFM.TO": ("High", [])}),
 ])
 def test_each_case_changes_only_the_holding_it_damages(case, changed):
-    base, got = rs.expected(rs.CASES["base"]), rs.expected(rs.CASES[case])
-    assert {s: (got[s]["priority"], got[s]["flags"]) for s in got if got[s] != base[s]} == changed
+    base, got = ({s: (v["priority"], v["flags"]) for s, v in rs.expected(rs.CASES[c]).items()} for c in ("base", case))
+    assert {s: got[s] for s in got if got[s] != base[s]} == changed
 
 
 def test_weights_add_up_and_names_are_unique():
@@ -83,6 +83,7 @@ def test_one_holding_has_a_mixed_trend_and_the_others_move_one_way():
         assert one_way == (h.symbol != rs.MIXED), (h.symbol, totals)
         if h.symbol == rs.MIXED:
             assert min(totals) < totals[-1] < totals[0]
+        assert rs.trend(h) == ("mixed" if h.symbol == rs.MIXED else "falling" if totals[0] > totals[-1] else "rising")
 
 
 def test_broad_outlook_names_no_sector():

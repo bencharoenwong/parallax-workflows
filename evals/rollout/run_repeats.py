@@ -8,7 +8,8 @@ fresh `claude -p` session, so it does use model tokens.
     python3 evals/rollout/run_repeats.py client-review --cases base stale_score --runs 3
 
 Exit codes come from grade_corpus.py: 0 all readings right and the same, 1 a wrong, unread or
-differing reading or a failed check, 2 a run that could not be graded.
+differing reading or a failed check, 2 a run that could not be graded. A session that exited with
+an error also gives 2 when its report passes.
 """
 from __future__ import annotations
 
@@ -105,19 +106,36 @@ def write_policy(path: Path, today: dt.date, prohibited: str = "") -> None:
     }, sort_keys=False))
 
 
+def expected_status(skill: str, want: dict) -> str | None:
+    """The first published status that fits a holding, or None where a mixed score trend decides it."""
+    flags = want["flags"]
+    if skill == "rebalance":   # parallax-rebalance/SKILL.md, Batch C item 4 "Status words"
+        rows = (("outside your limit", want["barred"]),
+                ("differs from your house view", "View Misalignment" in flags),
+                ("flagged for review", flags),
+                ("not fully checked", want["unchecked"]),
+                ("your house view leans against it", want["leans_against"]))
+        return next((status for status, fits in rows if fits), "no flag")
+    # recommendation-matrix.md "Statuses"
+    if want["barred"] or (len(flags) >= 3 and want["trend"] == "falling"):
+        return "flagged for full-position review"
+    if len(flags) >= 3 and want["trend"] == "mixed":
+        return None
+    if flags in (["Concentration"], ["View Misalignment"]):
+        return "flagged for allocation review"
+    if flags:
+        return f"flagged for {'partial-position' if 'Concentration' in flags else 'further'} review"
+    return "not fully checked" if want["unchecked"] else "no threshold breach"
+
+
 def expected_readings(skill: str, case: replay_server.Case) -> dict:
     # Every case has holdings with three or more flags.
     out: dict = {"health": "attention", "house view": "applied" if case.view else "not applied"}
     for symbol, want in replay_server.expected(case).items():
         out[f"priority {symbol}"] = want["priority"].lower()
-        out[f"status {symbol}"] = None
-        if skill == "rebalance":
+        out[f"status {symbol}"] = expected_status(skill, want)
+        if skill == "rebalance":   # client-review states flags in prose
             out[f"flags {symbol}"] = want["flags"]
-        # client-review states flags in prose. These two statuses show that a view or policy rule was applied.
-        elif want["barred"]:
-            out[f"status {symbol}"] = "flagged for full-position review"
-        elif want["flags"] == ["View Misalignment"]:
-            out[f"status {symbol}"] = "flagged for allocation review"
     return out
 
 
@@ -177,8 +195,9 @@ def main(argv: list[str] | None = None) -> int:
     with tempfile.TemporaryDirectory(prefix="parallax-replay-") as tmp:
         plugin = copy_plugin(Path(tmp) / "plugin")
         with ThreadPoolExecutor(args.jobs) as pool:
+            runs = [(case, i) for i in range(1, args.runs + 1) for case in args.cases]
             jobs = [pool.submit(run_one, Path(tmp) / f"{case}-{i}", plugin, args, case, i, today, label)
-                    for i in range(1, args.runs + 1) for case in args.cases]
+                    for case, i in runs]
             try:
                 codes = [job.result() for job in jobs]
             except BaseException:   # Ctrl-C too: do not start the sessions still waiting
@@ -189,6 +208,10 @@ def main(argv: list[str] | None = None) -> int:
     code = grade_corpus.main([label, "--prefix", args.skill, "--results", str(RESULTS), "--expected", str(expected)])
     if late := codes.count(TIMED_OUT):
         print(f"  TIMEOUT: {late} of the infra fails ran out of time. A workflow that hangs looks like this too.")
+    failed = [f"{case} run {i} (exit {n})" for (case, i), n in zip(runs, codes) if n]
+    if failed and code == 0:
+        print(f"  SESSION ERROR: {', '.join(failed)}. The reports pass, but a failed session is not a pass. Run it again.")
+        return 2
     return code
 
 

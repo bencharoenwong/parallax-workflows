@@ -91,10 +91,11 @@ infra problem (inconclusive — fix the harness and re-run).
 ## Repeating a workflow on made-up data
 
 `run_repeats.py` checks that a portfolio workflow gives the same answer each time for the same
-data, and that the answer follows the published flag conditions. For `rebalance` it checks each
-holding's flags and priority. `client-review` states flags in prose, so there it checks the
-priority, and the status of a holding that the view excludes, the policy prohibits, or only the view flags. For both it checks
-the health status, and compares every other status between runs.
+data, and that the answer follows the published rules. For both workflows it checks the health
+status, and each holding's priority and status. For `rebalance` it also checks each holding's
+flags, which it reads from the tables under Health Flags. `client-review` states flags in prose,
+so they are not checked there. A status that rests on how a mixed score trend is read has no
+fixed answer. It is only compared between runs.
 
 ```bash
 python3 evals/rollout/run_repeats.py rebalance --runs 5
@@ -128,8 +129,14 @@ status in `client-review` rests on how that trend is read.
 Each problem line starts with one word:
 
 - `WRONG`: at least one run differs from the answer that the data decides.
-- `UNREAD`: at least one report did not give the reading in a form the grader knows.
-- `DIFFERS`: the runs disagree on something the case has no fixed answer for, such as a status.
+- `UNREAD`: at least one report did not give the reading in a form the grader knows. Every flag
+  reading is `UNREAD` when Health Flags states a flag that no table row gives to its holding, or
+  states one outside the holding tables without a symbol, as a general note on a cutoff does.
+- `DIFFERS`: the runs disagree on something the case has no fixed answer for, such as a status
+  that rests on a mixed score trend.
+
+A session that exits with an error is never a pass. When its report has no problem, the tool names
+the run and exits with 2. Run it again.
 
 To add a workflow, set `readings` in its `eval_config.py`, add its name to `SKILLS`, and state
 which readings the data decides in `expected_readings`. To add a case, add it to `CASES` in

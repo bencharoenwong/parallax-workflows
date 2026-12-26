@@ -14,18 +14,24 @@ _SYMBOL = re.compile(r"\b(?!U\.[SK]\b)[A-Z0-9]{1,6}[a-z]?\.[A-Z]{1,2}\b")
 _FLAGS = ("Low Score", "Value Trap", "Concentration", "Redundancy", "Macro Misalignment",
           "View Misalignment", "View Excluded")
 _BADGE = re.compile(r"\b(Healthy|HEALTHY|Monitor|MONITOR|Attention|ATTENTION)\b")
-_NEGATED = re.compile(
-    r"\bnot (?:be )?(?:fully )?(?:checked|scored|run|evaluated|flagged|triggered)\b|\b(?:did|does|do) not\b"
-    r"|\bnot? (?:flags?|" + "|".join(_FLAGS) + r")\b", re.I)
 _FLAG_NAME = re.compile("|".join(_FLAGS), re.I)
+_NEGATED = re.compile(
+    r"\b(?:can)?not (?:be )?(?:fully )?(?:checked|scored|run|evaluated|assessed|flagged|triggered|tripped|raised)\b"
+    rf"|\b(?:did|does|do) not\b|\bskipped\b|\bnot? (?:health )?(?:flags?|{_FLAG_NAME.pattern})\b"
+    rf"|(?:{_FLAG_NAME.pattern})\W{{1,3}}none\b|\b(?:no (?:other )?holdings?|none of)\b(?=.*(?:{_FLAG_NAME.pattern}))", re.I)
 _LINKING = re.compile(r"\b(?:and|or|could|can|was|were|is|are|has|have|been|checks?)\b|[\s:,*/&]", re.I)
 _FIGURE = re.compile(r"[\d.%≤≥<>=()]")
-_REVIEW = re.compile(r"flagged for [\w-]+ review")
-_SENTENCE_END = re.compile(r"(?<!vs)\.\s")
-_HEADING = re.compile(r"#+ .*|\*\*[^*]+\*\*:?")
+_CLAUSE_END = re.compile(r"[;.]\s|\bbut\b")
+# Status words: recommendation-matrix.md "Statuses", then rebalance's SKILL.md, Batch C item 4.
+_STATUSES = ("flagged for full-position review", "flagged for partial-position review", "flagged for allocation review",
+             "flagged for further review", "not fully checked", "no threshold breach",
+             "outside your limit", "differs from your house view", "flagged for review",
+             "your house view leans against it", "no flag")
+_REVIEW = re.compile(r"\b(?:full|partial)[ -]position\b|\ballocation\b|\bfurther\b")
 _UNCHECKED = re.compile(r"not checked\b", re.I)
 # What a flag column may hold that is a limit, a note or a count, and not a flag.
 _NOT_A_FLAG = re.compile(r"(?:.*\b)?(?:outside your limit|prohibited|view leans against)\b.*|\d+(?: flags?)?|nil", re.I)
+_FLAG_COLUMN = re.compile(r"\bflags?(?:\(s\)| (?:triggered|tripped|raised))?$")
 _BLANK = re.compile(r"[-\u2013\u2014\u2717\u2718\u274c]?|(?:no|none|n/?a|clear)\b.*", re.I)
 
 
@@ -67,14 +73,14 @@ def _may_state_a_flag(before: str, negation: str, after: str) -> bool:
     # Flags after a comma are part of a list when the text before the comma names one too.
     listed, _, last = after.partition(",")
     stated = any(_names_a_flag(part) and not _NEGATED.search(part) for part in last.split(","))
-    new = stated and not _names_a_flag(listed) and not negation.lower().startswith("no ")
+    new = stated and not _names_a_flag(listed) and not re.match(r"no (?!other |holding)", negation, re.I)
     return _names_a_flag(before.rpartition(",")[0]) or bool(between) or new
 
 
 def _named_flags(text: str) -> set[str]:
     """Flags a cell states, leaving out clauses that say a check did not run."""
     out: set[str] = set()
-    for clause in re.split(r"[;.]\s|\bbut\b", text):
+    for clause in _CLAUSE_END.split(text):
         named = {f for f in _FLAGS if f.lower() in clause.lower()}
         negated = _NEGATED.search(clause)
         if not negated:
@@ -84,32 +90,28 @@ def _named_flags(text: str) -> set[str]:
     return out
 
 
+def _names_without_a_symbol(cell: str) -> bool:
+    """Whether a list of holdings has an entry that is only a name, as in "ZQAC.O, Farrowgate Minerals"."""
+    if _BLANK.fullmatch(cell) or _NEGATED.search(cell):
+        return False
+    listed = re.sub(r"\([^()]*\)", lambda m: m.group() if _SYMBOL.search(m.group()) else "", cell)
+    return any(re.fullmatch(r"\s*[A-Z][A-Za-z&.' -]*", entry) and not _SYMBOL.search(entry)
+               for entry in re.split(r"[,;/+]|\band\b|<br ?/?>", listed))
+
+
 def _holding_column(row: dict[str, str]) -> str:
     """The column headed as the holding, or else the first one with a symbol in it."""
     headed = [c for c in row if re.search(r"\b(symbol|ticker|holding|ric)\b", c)]
     return next(iter(headed or [c for c in row if _SYMBOL.search(row[c])] or row), "")
 
 
-def _flags_by_holding(section: str) -> dict[str, set[str]]:
+def _flags_by_holding(section: str) -> dict[str, set[str]] | None:
+    """The flags that the section's tables give each holding.
+
+    None when the section states a flag that no table row gives to its holding: that flag would otherwise
+    read as "no flags". A flag stated without a symbol counts as one, because its holding is not known.
+    """
     out: dict[str, set[str]] = {}
-    holding = ""
-    for line in section.splitlines():   # findings on lines of their own, outside a table
-        text = re.sub(r"^\d+[.)]\s+", "", line.strip(" -*`#:>")).strip(" *`")
-        flags = _named_flags(_SENTENCE_END.split(text)[0])
-        if line.strip().startswith("|") or not text:
-            continue
-        named = _SYMBOL.findall(text)
-        heading = _HEADING.fullmatch(line.strip()) or _SYMBOL.fullmatch(re.sub(r"\s*\(.*?\)", "", text))
-        if heading and not flags:   # "**ZQAC.O (18%)**": the flags on the lines below are this holding's
-            holding = named[0] if len(named) == 1 else ""
-        elif _SYMBOL.match(text):   # "- ZQAC.O: Low Score"
-            holding = ""
-            out.setdefault(named[0], set()).update(flags)
-        elif flags and text.lower().startswith(tuple(f.lower() for f in _FLAGS)):
-            for symbol in named or [holding] * bool(holding):   # "- Low Score: ZQAC.O"
-                out.setdefault(symbol, set()).update(flags)
-        elif flags and len(named) == 1 and re.match(rf"[^:;]*{re.escape(named[0])}(?:,? \(?[\d.]+%)?[)*`]*(?::| [-\u2013\u2014]) ", text):
-            out.setdefault(named[0], set()).update(flags)   # "- Zorvex (ZQAC.O): Low Score"
     for table in _tables(section):
         for row in table:
             key = _holding_column(row)
@@ -120,24 +122,51 @@ def _flags_by_holding(section: str) -> dict[str, set[str]]:
             row, cells = dict(items), [v for _, v in items]
             named = _SYMBOL.findall(row.get(key, ""))
             flags = _named_flags(cells[0])
-            if named and not (flags and cells[0] != row[key] and len(named) > 1):
+            if flags and cells[0] != row[key] and _names_without_a_symbol(row[key]):
+                return None
+            if flags and (not named or (cells[0] != row[key] and len(named) > 1)):
+                # One flag per row, with several holdings.
+                symbols = _SYMBOL.findall(" ".join(c for c in cells[1:] if not _NEGATED.search(c)))
+                first = next((c for c in cells[1:] if c not in ("", "-", "\u2013", "\u2014", "0")), "")
+                if not symbols and (_BLANK.fullmatch(first) or _NEGATED.search(first)):
+                    continue   # "| Value Trap | None |"
+            else:
                 # Holdings first: flags in the cells, or one column per flag.
+                symbols = named
                 for column, cell in row.items():
                     if column == key:
                         continue
                     flags |= _named_flags(cell)
-                    if column in ("flag", "flags") and not (_BLANK.fullmatch(cell) or _NOT_A_FLAG.fullmatch(cell)
+                    if _FLAG_COLUMN.search(column) and not (_BLANK.fullmatch(cell) or _NOT_A_FLAG.fullmatch(cell)
                                                             or _NEGATED.search(cell) or _names_a_flag(cell)):
                         flags.add(f"unclear: {cell}")   # a flag under a name this reader does not know
                     if not _BLANK.fullmatch(cell) and not _NEGATED.search(cell):
                         flags |= _named_flags(column)
-                for symbol in named:
-                    out.setdefault(symbol, set()).update(flags)
-            elif flags:   # one flag per row, with several holdings
-                stated = " ".join(c for c in cells[1:] if not _NEGATED.search(c))
-                for symbol in _SYMBOL.findall(stated):
-                    out.setdefault(symbol, set()).update(flags)
+            if flags and not symbols:
+                return None
+            for symbol in symbols:
+                out.setdefault(symbol, set()).update(flags)
+    for line in section.splitlines():
+        if line.strip().startswith("|"):
+            continue
+        for clause in filter(_named_flags, _CLAUSE_END.split(line.replace("vs. ", "vs "))):
+            stated = {f for f in _FLAGS if f.lower() in clause.lower()}
+            symbols = _SYMBOL.findall(clause)
+            if not symbols or not all(stated <= out.get(s, set()) for s in symbols):
+                return None
     return out
+
+
+def _status(cell: str) -> str:
+    """The published status a cell gives. A cell that denies one, or names a second, stays as written."""
+    plain = re.sub(r"[*_`]", "", cell).replace("\u2011", "-").strip(" .")
+    named = [s for s in _STATUSES if re.search(rf"\b{s}\b", plain)]
+    if len(named) != 1 or ("review" in named[0] and any(r not in named[0] for r in _REVIEW.findall(plain))):
+        return cell
+    # "No flag, score not checked" is not a clean result, so those two statuses must stand alone.
+    if re.search(rf"\bno[tr]?\b.*{named[0]}", plain) or (named[0].startswith("no ") and plain != named[0]):
+        return cell
+    return named[0]
 
 
 def holding_readings(transcript, spec, *, holdings_section: str, flags_section: str | None = None) -> dict:
@@ -157,11 +186,7 @@ def holding_readings(transcript, spec, *, holdings_section: str, flags_section: 
                     if row.get(column):
                         value = re.sub(r"\s*\(.*?\)", "", row[column]).lower()
                         levels = set(re.findall(r"\b(?:high|medium|low)\b", _FLAG_NAME.sub("", value))) if column == "priority" else ()
-                        plain = re.sub(r"[*_`]", "", value).replace("\u2011", "-")
-                        reviews = set(_REVIEW.findall(plain)) if column == "status" else ()
-                        if len(reviews) == 1 and not re.search(r"\bno[tr]?\b.*flagged for", plain):
-                            value = reviews.pop()
-                        value = levels.pop() if len(levels) == 1 else value
+                        value = levels.pop() if len(levels) == 1 else _status(value) if column == "status" else value
                         name = f"{column} {symbol}"
                         # A holding listed twice with two answers has given neither.
                         out[name] = value if out.get(name, value) == value else f"{out[name]} / {value}"
@@ -169,7 +194,7 @@ def holding_readings(transcript, spec, *, holdings_section: str, flags_section: 
         section = _section_text(prose, flags_section, spec.section_labels)
         found = _flags_by_holding(section)
         # A flags section with no readable flag is a layout this reader does not know.
-        if any(found.values()) or re.search(r"\bno (?:health )?flags?\b", section, re.I):
+        if found is not None and (any(found.values()) or re.search(r"\bno (?:health )?flags?\b", section, re.I)):
             for symbol in {*symbols, *found}:
                 out[f"flags {symbol}"] = tuple(sorted(found.get(symbol, ())))
     return out

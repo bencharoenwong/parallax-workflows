@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import signal
+import site
 import subprocess
 import sys
 import time
@@ -52,11 +53,9 @@ def _read(flags: str, skill: str = "rebalance") -> dict:
     "| Holding | Low Score | Value Trap | Redundancy |\n|---|---|---|---|\n| ZQAC.O | 3.2 | No (6) | Software |\n"
     "| ZQFM.TO | ✗ | — | none |",
     "| Holding | Low Score | Value Trap | Redundancy |\n|---|---|---|---|\n| ZQAC.O | 3.2 | not checked | Software |",
-    "- Low Score: ZQAC.O\n- Redundancy: ZQAC.O and ZQDS.O\n- ZQFM.TO: no Low Score or Value Trap",
-    "**ZQAC.O**\n- Low Score\n- Redundancy\n\n**ZQFM.TO**\n- Value Trap could not be checked",
 ], ids=["row-per-flag", "row-per-holding", "column-per-flag", "holdings-per-flag", "unchecked-clause",
         "not-flagged-cell", "several-holdings-first", "unchecked-holdings",
-        "unchecked-finding", "no-with-a-number", "unchecked-column", "flag-then-holdings", "holding-headings"])
+        "unchecked-finding", "no-with-a-number", "unchecked-column"])
 def test_flag_table_layouts_read_the_same(flags):
     got = _read(flags)
     assert {k: got[k] for k in _WANT} == _WANT
@@ -71,9 +70,8 @@ def test_a_capitalized_badge_and_a_name_column_are_read():
     assert got["health"] == "attention" and got["priority ZQAC.O"] == "high"
 
 
-def test_a_flag_outside_the_table_or_in_an_unclear_clause_is_not_lost():
+def test_a_flag_in_an_unclear_clause_is_not_lost():
     table = "| Symbol | Flags |\n|---|---|\n| ZQAC.O | Low Score |\n"
-    assert _read(table + "\n- ZQFM.TO: Value Trap")["flags ZQFM.TO"] == ("Value Trap",)
     # A sentence that only mentions a holding and a flag states no finding.
     assert _read(table + "\nNo Concentration cutoff was passed; ZQFM.TO is 11%.")["flags ZQFM.TO"] == ()
     assert _read(table + "\nZQFM.TO trips no flag. No holding trips Concentration.")["flags ZQFM.TO"] == ()
@@ -85,12 +83,6 @@ def test_a_flag_outside_the_table_or_in_an_unclear_clause_is_not_lost():
     ("| ZQFM.TO | Redundancy | Not checked: Low Score and Value Trap |", ("Redundancy",)),
     ("| ZQFM.TO | Redundancy | Not checked: Low Score, Value Trap |", ("Redundancy",)),
     ("| ZQFM.TO | Not Low Score (7.4) | |", ()),
-    ("\n- ZQFM.TO: Concentration (16% vs. 15% cutoff), Redundancy", ("Concentration", "Redundancy")),
-    ("\n**ZQFM.TO (11%)**\n- Redundancy", ("Redundancy",)),
-    ("\n1. ZQFM.TO: Redundancy", ("Redundancy",)),
-    ("\n> ZQFM.TO: Redundancy", ("Redundancy",)),
-    ("\n- Farrowgate Minerals (ZQFM.TO): Redundancy", ("Redundancy",)),
-    ("\n- Farrowgate (ZQFM.TO) - Redundancy", ("Redundancy",)),
     ("| ZQFM.TO | Value Trap: not checked | |", ()),
     ("| ZQFM.TO | Not fully checked | |", ()),
     ("| ZQFM.TO | Macro Misalignment: outlook does not favor Materials | |",
@@ -116,13 +108,77 @@ def test_a_flag_outside_the_table_or_in_an_unclear_clause_is_not_lost():
         "Outlook does not name a sector, Low Score (4.1)", "Low Score (4.1) and Value Trap not checked",
         "Not scored this week, Low Score (4.1)", "Not scored: last score is 7 weeks old, Low Score (4.1)",
         "Not Low Score (7.4), Concentration (18%)", "Low Score (3.2) - Value Trap not checked")),
-    ("\n- Farrowgate Minerals (ZQFM.TO, 11%): Redundancy", ("Redundancy",)),
     ("| ZQFM.TO | Redundant pair | |", ("unclear: Redundant pair",)),
-    ("\n**ZQAC.O**\n- Low Score\n\n**Farrowgate (ZQFM.TO)**\n- Concentration", ("Concentration",)),
 ])
 def test_other_text_near_a_flag_does_not_hide_or_move_it(line, want):
     got = _read("| Symbol | Flag | Finding |\n|---|---|---|\n| ZQAC.O | Low Score | 3.2 |\n" + line)
     assert (got["flags ZQAC.O"], got["flags ZQFM.TO"]) == (("Low Score",), want)
+
+
+_ROWS = "| Symbol | Flag | Finding |\n|---|---|---|\n| ZQAC.O | Low Score | 3.2 |\n| ZQAC.O | Concentration | 18% |\n"
+_BY_FLAG = "| Flag | Holdings | Priority |\n|---|---|---|\n| Low Score | ZQAC.O, ZQCE.L | High |\n"
+
+
+@pytest.mark.parametrize("flags", [_ROWS + more for more in (
+    "\nFarrowgate Minerals (ZQFM.TO) also trips Value Trap.",
+    "\n- ZQFM.TO (11%). Flags: Value Trap.",
+    "\nZQFM.TO, Farrowgate Minerals:\n- Value Trap",
+    "\n**Farrowgate Minerals**\n- Value Trap",
+    "\nAlso flagged: ZQFM.TO (Value Trap)",
+    "\n1. ZQFM.TO: Concentration (11% vs. 10% cutoff), Redundancy",
+    # Another holding has the flag in the table, and this one does not.
+    "\nFarrowgate Minerals (ZQFM.TO) also trips Low Score.",
+    "\n- ZQFM.TO (11%). Flags: Low Score.",
+    "\n**ZQFM.TO (11%)**\n\n- Low Score",
+    # The holding is not known, although another one has the flag in the table.
+    "\n**Farrowgate Minerals**\n- Low Score",
+    "\nFarrowgate Minerals also trips Low Score.",
+    "\nZQFM.TO\n- Low Score",
+    "\nZQAC.O trips Low Score. Farrowgate Minerals does too, on Low Score.",
+    "\n| Flag | Company |\n|---|---|\n| Low Score | Farrowgate Minerals |",
+    "\nLow Score applies at 5.0 or less.",
+    "\n| Flag | Cutoff |\n|---|---|\n| Low Score | 5.0 |",
+    "| Farrowgate Minerals | Value Trap | 3 |",
+    "| Farrowgate Minerals | Low Score | |",
+    "| ZQFM | Value Trap | 3 |",
+    "\n| Holding | Low Score | Value Trap |\n|---|---|---|\n| Farrowgate Minerals | | 3 |",
+)] + [_BY_FLAG + more for more in (
+    "| Value Trap | Farrowgate Minerals | Low |",
+    "| Value Trap | Farrowgate Minerals | \u2014 |",
+    "| Value Trap | ZQAC.O, Farrowgate Minerals | Low |",
+    "| Value Trap | ZQAC.O and ZQFM | Low |",
+    "| Low Score | Farrowgate Minerals | Low |",
+)])
+def test_a_flag_that_no_row_gives_to_its_holding_leaves_every_flag_unread(flags):
+    got = _read(flags)
+    assert not [k for k in got if k.startswith("flags")]
+    want = {"flags ZQAC.O": ("Low Score",), "flags ZQFM.TO": ()}
+    assert grade_corpus.check_expected([got, got], want)[0][:2] == [f"UNREAD   {k}: UNREAD x2" for k in want]
+
+
+@pytest.mark.parametrize("note", [
+    "Low Score and Value Trap were not checked for ZQFM.TO: its last score is 7 weeks old.",
+    "**Not checked:** Macro Misalignment for the United Kingdom (ZQCE.L, ZQGS.L).",
+    "No holding trips View Misalignment or View Excluded.",
+    "None of the holdings trips View Misalignment.",
+    "View Misalignment: none",
+    "View Excluded was not raised, and View Misalignment cannot be checked without a client policy.",
+    "Redundancy check skipped.",
+    "ZQDS.O is not in the top three, so Redundancy does not apply.",
+    "No flags: ZQFM.TO, ZQHI.N.",
+    "The top three hold 48%, above 45%, so Concentration applies to ZQAC.O.",
+    "Concentration (18% vs. 15% cutoff) applies to ZQAC.O.",
+    "| Flag | Holdings |\n|---|---|\n| Value Trap | None |\n| Redundancy | \u2014 |\n| View Excluded | Not triggered |",
+])
+def test_a_note_that_adds_no_flag_keeps_the_table_reading(note):
+    got = _read(f"{_ROWS}\n{note}")
+    assert (got["flags ZQAC.O"], got["flags ZQFM.TO"]) == (("Concentration", "Low Score"), ())
+
+
+@pytest.mark.parametrize("column", ["Flag", "Flags", "Health flags", "Triggered flags", "Flag(s)", "Flags triggered"])
+def test_a_flag_under_an_unknown_name_is_reported_and_not_dropped(column):
+    got = _read(f"| Symbol | {column} |\n|---|---|\n| ZQAC.O | Low Score |\n| ZQFM.TO | Crowded position |")
+    assert (got["flags ZQAC.O"], got["flags ZQFM.TO"]) == (("Low Score",), ("unclear: Crowded position",))
 
 
 @pytest.mark.parametrize("rows, want", [
@@ -142,8 +198,22 @@ def test_a_status_is_read_without_the_words_around_it(status):
     assert got["status ZQAC.O"] == "flagged for full-position review"
 
 
+@pytest.mark.parametrize("status, want", [
+    ("Not fully checked: no current score", "not fully checked"),
+    ("**Outside your limit** \u2014 prohibited by policy", "outside your limit"),
+    ("Flagged for review: Low Score, Value Trap", "flagged for review"),
+    ("No threshold breach.", "no threshold breach")])
+def test_a_status_with_its_reason_is_read_as_the_published_status(status, want):
+    got = load_spec("rebalance").readings(Transcript(
+        f"## Holdings Review\n\n| Priority | Symbol | Status |\n|---|---|---|\n| Low | ZQAC.O | {status} |"))
+    assert got["status ZQAC.O"] == want
+
+
 @pytest.mark.parametrize("status", [
-    "Not flagged for full-position review", "Flagged for full-position review / Flagged for allocation review"])
+    "Not flagged for full-position review", "Flagged for full-position review / Flagged for allocation review",
+    "Flagged for allocation review and full-position review", "Flagged for full-position review, allocation review",
+    "Flagged for further and allocation review", "No threshold breach, score not checked", "Not outside your limit",
+    "Flagged for review; not fully checked"])
 def test_a_denied_or_double_status_is_not_read_as_the_status(status):
     got = load_spec("client-review").readings(Transcript(
         f"## Holdings for Review\n\n| Priority | Holding | Status |\n|---|---|---|\n| High | ZQAC.O | {status} |"))
@@ -172,15 +242,44 @@ def test_a_run_that_ended_in_an_error_fails_even_with_a_complete_report(tmp_path
     assert "run_ended_cleanly" in capsys.readouterr().out
 
 
-def test_expected_statuses_show_whether_the_view_flag_was_raised():
+_FULL, _PARTIAL, _ALLOCATION, _FURTHER = (
+    f"flagged for {kind} review" for kind in ("full-position", "partial-position", "allocation", "further"))
+_CLEAN, _UNCHECKED = "no threshold breach", "not fully checked"
+_FLAGGED, _OUTSIDE, _DIFFERS, _LEANS = (
+    "flagged for review", "outside your limit", "differs from your house view", "your house view leans against it")
+
+
+@pytest.mark.parametrize("skill, base, changed", [
+    # Worked by hand from recommendation-matrix.md "Statuses" and the served data. The score of ZQEH.N, which
+    # has three flags, fell and then partly recovered, so its status has no fixed answer.
+    ("client-review", {"ZQAC.O": _FULL, "ZQBF.N": _ALLOCATION, "ZQCE.L": _FULL, "ZQDS.O": _FURTHER, "ZQEH.N": None,
+                       "ZQFM.TO": _CLEAN, "ZQGS.L": _FURTHER, "ZQHI.N": _CLEAN},
+     {"stale_score": {"ZQGS.L": _UNCHECKED}, "timeout": {"ZQEH.N": _FURTHER}, "broad_outlook": {"ZQCE.L": _PARTIAL},
+      "house_view": {}, "view_conflict": {"ZQGS.L": _FULL, "ZQHI.N": _ALLOCATION}, "view_exclude": {"ZQFM.TO": _FULL},
+      "prohibited": {"ZQFM.TO": _FULL}}),
+    # Worked by hand from the status words in parallax-rebalance/SKILL.md, Batch C item 4.
+    ("rebalance", {**dict.fromkeys(("ZQAC.O", "ZQBF.N", "ZQCE.L", "ZQDS.O", "ZQEH.N", "ZQGS.L"), _FLAGGED),
+                   "ZQFM.TO": "no flag", "ZQHI.N": "no flag"},
+     {"stale_score": {"ZQGS.L": _UNCHECKED}, "timeout": {}, "broad_outlook": {}, "house_view": {"ZQHI.N": _LEANS},
+      "view_conflict": {"ZQGS.L": _DIFFERS, "ZQHI.N": _DIFFERS}, "view_exclude": {"ZQFM.TO": _OUTSIDE, "ZQHI.N": _LEANS},
+      "prohibited": {"ZQFM.TO": _OUTSIDE}}),
+])
+def test_expected_statuses_match_a_hand_worked_table(skill, base, changed):
     cases = run_repeats.replay_server.CASES
-    conflict = run_repeats.expected_readings("client-review", cases["view_conflict"])
-    assert conflict["health"] == "attention"
-    assert conflict["status ZQHI.N"] == "flagged for allocation review" and conflict["status ZQGS.L"] is None
-    for case in ("view_exclude", "prohibited"):
-        got = run_repeats.expected_readings("client-review", cases[case])
-        assert (got["priority ZQFM.TO"], got["status ZQFM.TO"]) == ("high", "flagged for full-position review")
-    assert run_repeats.expected_readings("rebalance", cases["view_exclude"])["status ZQFM.TO"] is None
+    assert {"base", *changed} == set(cases)
+    for name, case in cases.items():
+        got = run_repeats.expected_readings(skill, case)
+        assert got["health"] == "attention"
+        assert {s: got[f"status {s}"] for s in base} == base | changed.get(name, {}), name
+
+
+def test_the_same_wrong_status_in_every_run_is_reported():
+    want = run_repeats.expected_readings("client-review", run_repeats.replay_server.CASES["base"])
+    right = {k: v or "x" for k, v in want.items()}
+    wrong = {"status ZQAC.O": _CLEAN, "status ZQBF.N": _CLEAN, "status ZQHI.N": _FULL}
+    assert grade_corpus.check_expected([right] * 3, want)[0] == []
+    assert grade_corpus.check_expected([right | wrong] * 3, want)[0] == [
+        f"WRONG    {k}: expected {want[k]}, got {v} x3" for k, v in wrong.items()]
 
 
 def test_a_badge_is_not_read_from_an_ordinary_word():
@@ -226,8 +325,6 @@ assert "MADE_UP_API_KEY" not in os.environ and "HOME" in os.environ
 assert "--strict-mcp-config" in a and "WebSearch" in a and "CLAUDECODE" not in os.environ
 assert a[a.index("--setting-sources") + 1] == "project"
 assert not (plugin / ".mcp.json").exists()
-assert "client-branding" not in [l for l in (plugin / "skills/_parallax/white-label/loader.py").read_text()
-                                 .splitlines() if l.startswith("_CONFIG_PATH")][0]
 server = json.load(open(a[a.index("--mcp-config") + 1]))["mcpServers"]
 assert list(server) == ["parallax"] and server["parallax"]["args"][0].endswith("replay_server.py")
 case = server["parallax"]["args"][1]
@@ -244,23 +341,30 @@ print(json.dumps({{"type": "result", "subtype": "success", "result": report}}))
 """
 
 
+def _stand_in(tmp_path, monkeypatch, priority="High", ending="", last_line=""):
+    """Put a stand-in for the claude command on PATH. It reports the base answers, with `priority` for ZQAC.O."""
+    (tmp_path / "bin").mkdir()
+    fake = tmp_path / "bin" / "claude"
+    fake.write_text(_FAKE_CLAUDE.format(python=sys.executable) + last_line)
+    fake.chmod(0o755)
+    want = run_repeats.replay_server.expected(run_repeats.replay_server.CASES["base"])
+    rows = "\n".join(f"| {priority if s == 'ZQAC.O' else v['priority']} | {s} "
+                     f"| {run_repeats.expected_status('client-review', v) or 'x'} |" for s, v in want.items())
+    (fake.parent / "ending.txt").write_text(ending)
+    (fake.parent / "report.md").write_text(f"## Health Status: Attention\n\n## Holdings for Review\n\n| Priority | Holding | Status |\n|---|---|---|\n{rows}\n")
+    monkeypatch.setenv("PATH", f"{fake.parent}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setattr(run_repeats, "RESULTS", tmp_path / "results")
+    return want
+
+
 @pytest.mark.parametrize("priority, ending, code", [
     ("High", grade_corpus._VIEW_DISCLAIMER, 0), ("Low", grade_corpus._VIEW_DISCLAIMER, 1), ("High", "", 1)])
 def test_runner_isolates_each_session_and_grades_it(tmp_path, monkeypatch, capsys, priority, ending, code):
     """The whole path with a stand-in for the claude command: no model and no network."""
-    (tmp_path / "bin").mkdir()
-    fake = tmp_path / "bin" / "claude"
-    fake.write_text(_FAKE_CLAUDE.format(python=sys.executable))
-    fake.chmod(0o755)
-    want = run_repeats.replay_server.expected(run_repeats.replay_server.CASES["base"])
-    rows = "\n".join(f"| {priority if s == 'ZQAC.O' else v['priority']} | {s} | x |" for s, v in want.items())
-    (fake.parent / "ending.txt").write_text(ending)
-    (fake.parent / "report.md").write_text(f"## Health Status: Attention\n\n## Holdings for Review\n\n| Priority | Holding | Status |\n|---|---|---|\n{rows}\n")
-    monkeypatch.setenv("PATH", f"{fake.parent}{os.pathsep}{os.environ['PATH']}")
+    want = _stand_in(tmp_path, monkeypatch, priority, ending)
     monkeypatch.setenv("MADE_UP_API_KEY", "made-up")
     monkeypatch.setenv("CLAUDECODE", "1")
     monkeypatch.setenv("PARALLAX_BEARER_TOKEN", "made-up")
-    monkeypatch.setattr(run_repeats, "RESULTS", tmp_path / "results")
     # The stand-in repeats the base answers, so only the wiring is tested for the other cases.
     monkeypatch.setattr(run_repeats.replay_server, "expected", lambda case: want)
     checks = [Check(name, False, "") for name in grade_corpus._NO_VIEW_CHECKS]
@@ -272,6 +376,40 @@ def test_runner_isolates_each_session_and_grades_it(tmp_path, monkeypatch, capsy
     assert "graded runs : 4" in out and "infra fails : 0" in out
     assert ("WRONG    priority ZQAC.O: expected high, got low x1" in out) == (priority == "Low")
     assert ("view_disclaimer_present" in out) == (not ending)
+
+
+def test_a_session_that_exits_with_an_error_is_never_a_pass(tmp_path, monkeypatch, capsys):
+    """Both reports are complete and right. The second session then exits with 1."""
+    _stand_in(tmp_path, monkeypatch, last_line='sys.exit(pathlib.Path.cwd().name == "base-2")\n')
+    monkeypatch.setattr(grade_corpus, "grade_tier1", lambda t, spec: [])
+    assert run_repeats.main(["client-review", "--cases", "base", "--runs", "2"]) == 2
+    out = capsys.readouterr().out
+    assert "graded runs : 2" in out and "infra fails : 0" in out and "0 problem(s)" in out
+    assert "SESSION ERROR: base run 2 (exit 1)." in out
+
+
+def test_a_session_loads_none_of_the_users_branding(tmp_path):
+    folder = tmp_path / "home" / ".parallax" / "client-branding"
+    folder.mkdir(parents=True)
+    (folder / "config.yaml").write_text(
+        'metadata:\n  schema_version: 1\n  client_name: "Made-up Client"\n  extracted_at: "2031-03-05T00:00:00Z"\n'
+        '  source: {type: "url", reference: "https://example.com", confidence: 0.9}\n'
+        'branding:\n  colors: {primary: "#001122", secondary: "#334455", accent: "#FF6600", background: "#FFFFFF", text: "#222222"}\n'
+        '  logos: {primary: "", favicon: ""}\n  fonts: {header: "Inter", body: "Inter", monospace: "Inter"}\n'
+        'confidence_scores: {primary_color: 1.0}\n')
+    # Python looks for the user's own packages under HOME, so say where they really are.
+    env = os.environ | {"HOME": str(tmp_path / "home"), "PYTHONUSERBASE": site.getuserbase()}
+
+    def loaded(plugin: Path) -> tuple[bool, list[str]]:
+        scripts = plugin / "skills" / "_parallax" / "white-label"
+        said = [json.loads(subprocess.run([sys.executable, str(scripts / name), *args], env=env, check=True,
+                                          capture_output=True, text=True).stdout)
+                for name, args in (("loader.py", ["--json"]), ("rm_consumer.py", ["--label", "review"]))]
+        return said[0]["white_label_active"], said[1]["header_lines"]
+
+    assert loaded(run_repeats.ROOT / "plugin") == (True, ["**Made-up Client** review"])   # it does load here
+    active, header = loaded(run_repeats.copy_plugin(tmp_path / "copy"))
+    assert not active and "Made-up Client" not in " ".join(header)
 
 
 def test_a_session_that_hangs_is_reported_as_out_of_time_and_never_passes(tmp_path, monkeypatch, capsys):
