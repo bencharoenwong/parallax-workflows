@@ -109,7 +109,7 @@ branding or settings of your own. Of your environment it passes on only what a s
 and to sign in to Claude. To sign in through a cloud provider, add its variables to `_KEEP` in
 `run_repeats.py`. A session can still run Python and read files as you, so this is not a sandbox.
 
-The stand-in server has no news, assessment, outlook, financials or quick-score tool. Reports
+The stand-in server has no news, assessment, stock outlook, financials or quick-score tool. Reports
 say those sections are unavailable.
 
 | Case | What is different |

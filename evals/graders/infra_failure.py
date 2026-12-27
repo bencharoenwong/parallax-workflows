@@ -14,7 +14,7 @@ and averaged into another is worse than either verdict alone:
   limit can be the skill's own doing, so ``grade_corpus`` fails it.
 
 Both call ``detect_infra_failure``; the parsed-result caller passes ``result=``
-to enable the extra checks. The stream-level rules are identical either way.
+to enable that check. The stream-level rules are identical either way.
 """
 from __future__ import annotations
 

@@ -1,9 +1,9 @@
 """Batch-grade a live corpus rollout and report a variance pass.
 
-Reads every `evals/results/<prefix>_<label>-*.stream.json` produced by run_corpus.sh,
-grades each with the tier-1 structural checks, and — for tasks run more than once —
-reports the STABILITY of the model's judgments (Assumption Strength light, hype reading,
-coverage classification, load-bearing ranking) across the repeats.
+Reads every `evals/results/<prefix>_<label>-*.stream.json` produced by run_corpus.sh or
+run_repeats.py, grades each with the tier-1 structural checks, and — for tasks run more than once —
+reports the STABILITY of the model's judgments across the repeats: the spec's `readings`, or by
+default Assumption Strength light, hype reading, coverage classification and load-bearing ranking.
 
 Infrastructure failures (auth 401, empty transcript, connector missing) are detected and
 reported SEPARATELY from skill failures: an empty transcript is not the skill's fault, and
@@ -226,7 +226,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  readings wrong, unread or differing: {moved}")
     if infra:
         print("  NOTE: infra fails are NOT skill failures — fix the harness/connector, then re-run.")
-    # exit codes: 2 = infra problem (inconclusive), 1 = a real skill failure, 0 = clean
+    # exit codes: 2 = infra problem (inconclusive), 1 = a real skill failure or, with --expected,
+    # a wrong, unread or differing reading, 0 = clean
     return 2 if infra else (1 if skill_fail or moved else 0)
 
 

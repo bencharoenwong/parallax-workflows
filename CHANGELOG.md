@@ -6,6 +6,10 @@ All notable changes to `parallax-workflows`. Dates in YYYY-MM-DD.
 
 ## Unreleased
 
+### Added
+
+- `evals/rollout/run_repeats.py` repeats `/parallax-rebalance` or `/parallax-client-review` on made-up data and reports each answer that is wrong, unread or different between runs. It is set up to spend no Parallax credits. See `evals/rollout/README.md`.
+
 ### Changed
 
 - `/parallax-should-i-buy` is now `/parallax-stock-review`. The new name describes the output: a review with pros and cons, and no recommendation. The report, its cost and its arguments are unchanged. The old command still works and runs the new workflow; the plugin and full clone ship it, and the claude.ai upload package ships only the new name. New audit entries record `parallax-stock-review` in the `skill` field; earlier entries keep the old value. After updating a clone, run `./install.sh` again. In a customized copy of the old skill, change `--skill should-i-buy` to `--skill stock-review` in the render-gate command; the gate no longer recognizes the old key and returns the draft unchanged with a warning.
@@ -24,6 +28,7 @@ All notable changes to `parallax-workflows`. Dates in YYYY-MM-DD.
 - The client-policy check rejects a malformed house-view tilts file instead of reading it as no view. It states when a region or sector dimension was not measured instead of reporting 0% held, and it states that the policy's total-portfolio ranges were not checked. It rejects a holding that has no symbol. A tilt of 0 now means no tilt, so it no longer cancels a tilt on a broader region.
 - The AI disclosure says "conclusions" where it said "recommendations".
 - House View Alignment states what the view's adjustments add up to for regions and for sectors, and that the view does not say where those points come from or go.
+- The infrastructure-failure check that the eval graders share, `evals/graders/infra_failure.py`, counts a dropped connection. `evals/graders/grade_corpus.py` now counts an API error as an infrastructure failure too, as run records already did, and fails a run whose session ended in any other error. `evals/rollout/run_rollout.sh` stops its session when it is interrupted.
 
 ### Fixed
 
