@@ -228,3 +228,132 @@ def test_compute_status_defaults_to_view_date(tmp_path: Path, monkeypatch):
 
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v"]))
+
+
+# --- integrity: the helper checks the pairing, so no model writes its own hash code ---
+
+_TODAY = view_status.view_date()
+_STAMP = f"{_TODAY}T09:00:00+08:00"
+
+
+def _paired_view(folder: Path, *, tilts=None, meta=None, front=None, confirmed=True, body="\n# V\n\nText.\n") -> Path:
+    view = {"metadata": {"view_name": "V", "version_id": "v-1", "effective_date": str(_TODAY - timedelta(days=1)),
+                         "valid_through": str(_TODAY + timedelta(days=60)), "upload_timestamp": _STAMP} | (meta or {}),
+            "tilts": tilts if tilts is not None else {"regions": {"us": 1}, "excludes": ["canada"]}, "excludes": [],
+            "extraction": {"uploader_confirmed": confirmed}}
+    head = {"paired_yaml_hash": view_status.compute_view_hash(view), "prose_body_hash": view_status.hash_prose_body(body),
+            "version_id": "v-1"} | (front or {})
+    folder.mkdir(exist_ok=True)
+    (folder / "view.yaml").write_text(yaml.safe_dump(view), encoding="utf-8")
+    (folder / "prose.md").write_text("---\n" + yaml.safe_dump({k: v for k, v in head.items() if v is not None})
+                                     + "---\n" + body, encoding="utf-8")
+    return folder
+
+
+def _cli(folder: Path, capsys) -> dict:
+    assert view_status.main(["--json", "--dir", str(folder)]) == 0
+    return json.loads(capsys.readouterr().out)
+
+
+@pytest.mark.parametrize("tilts", [{"regions": {"us": 1}}, {"regions": {"us": 1}, "excludes": ["canada"], "exclude_reasons": ["Test"]},
+                                   {"sectors": {"energy": 0}}, {}])
+def test_an_intact_view_applies_and_says_it_was_verified(tmp_path, capsys, tilts):
+    got = _cli(_paired_view(tmp_path / "hv", tilts=tilts), capsys)
+    assert (got["state"], got["tilts_apply"], got["integrity"]) == ("active", True, "verified")
+
+
+def test_windows_line_endings_do_not_break_the_pairing(tmp_path, capsys):
+    prose = _paired_view(tmp_path / "hv") / "prose.md"
+    prose.write_bytes(prose.read_bytes().replace(b"\n", b"\r\n"))
+    assert _cli(tmp_path / "hv", capsys)["integrity"] == "verified"
+
+
+@pytest.mark.parametrize("change", [
+    {"front": {"paired_yaml_hash": "0" * 64}}, {"front": {"prose_body_hash": "0" * 64}}, {"front": {"version_id": "v-2"}},
+    {"front": {"prose_body_hash": None}}, {"front": {"paired_yaml_hash": None}},
+    {"front": {"prose_body_hash": None}, "meta": {"upload_timestamp": None}},
+    {"front": {"prose_body_hash": None}, "meta": {"upload_timestamp": "2026-04-24T00:00:00Z"}},
+    {"front": {"version_id": None}, "meta": {"version_id": None}},
+])
+def test_a_view_that_does_not_match_its_prose_is_not_applied(tmp_path, capsys, change):
+    got = _cli(_paired_view(tmp_path / "hv", **change), capsys)
+    assert (got["state"], got["tilts_apply"], got["integrity"]) == ("malformed", False, "drift")
+    assert got["banner"].startswith("House view prose and structure are out of sync") and "without view" in got["banner"]
+
+
+@pytest.mark.parametrize("damage", [
+    lambda d: (d / "prose.md").unlink(), lambda d: (d / "prose.md").write_text("no frontmatter"),
+    lambda d: (d / "prose.md").write_text("---\n[1, 2]\n---\nx"), lambda d: (d / "prose.md").write_text("---\na: [\n---\nx"),
+    lambda d: (d / "prose.md").write_bytes(b"---\n\xff\xfe\n---\nx"),
+], ids=["missing", "no-frontmatter", "list", "bad-yaml", "bad-bytes"])
+def test_an_unreadable_prose_file_is_drift(tmp_path, capsys, damage):
+    damage(_paired_view(tmp_path / "hv"))
+    got = _cli(tmp_path / "hv", capsys)
+    assert (got["tilts_apply"], got["integrity"]) == (False, "drift")
+
+
+@pytest.mark.parametrize("confirmed", [False, None, "true"])
+def test_an_unconfirmed_view_is_not_applied(tmp_path, capsys, confirmed):
+    got = _cli(_paired_view(tmp_path / "hv", confirmed=confirmed), capsys)
+    assert (got["tilts_apply"], got["integrity"]) == (False, "unconfirmed")
+    assert "never confirmed" in got["banner"]
+
+
+def test_a_legacy_view_without_a_prose_hash_applies_with_a_warning(tmp_path, capsys):
+    got = _cli(_paired_view(tmp_path / "hv", front={"prose_body_hash": None},
+                            meta={"upload_timestamp": "2026-04-23T23:59:59Z"}), capsys)
+    assert (got["tilts_apply"], got["integrity"]) == (True, "legacy")
+    assert "Legacy view: prose body integrity not verified" in got["banner"]
+
+
+def test_no_view_and_an_expired_view_keep_their_own_message(tmp_path, capsys):
+    assert _cli(tmp_path, capsys)["integrity"] is None
+    old = {"effective_date": "2026-01-01", "valid_through": "2026-02-01"}
+    for front, integrity in (({}, "verified"), ({"paired_yaml_hash": "0" * 64}, "drift")):
+        got = _cli(_paired_view(tmp_path / "hv", meta=old, front=front), capsys)
+        assert (got["state"], got["tilts_apply"], got["integrity"]) == ("expired", False, integrity)
+        assert "expired" in got["banner"]
+
+
+@pytest.mark.parametrize("text", ["metadata: null\n", "metadata: []\n", "metadata: x\n", "- 1\n",
+                                  "metadata: {effective_date: 2026-13-45}\n", "metadata: \"\"\n"])
+def test_an_unusable_view_file_is_malformed(tmp_path, capsys, text):
+    folder = _paired_view(tmp_path / "hv", front={"prose_body_hash": None})
+    (folder / "view.yaml").write_text(text)
+    got = _cli(folder, capsys)
+    assert (got["state"], got["tilts_apply"], got["integrity"]) == ("malformed", False, "drift")
+
+
+def test_unquoted_dates_do_not_drop_a_valid_view(tmp_path, capsys):
+    folder = _paired_view(tmp_path / "hv", meta={"effective_date": _TODAY, "valid_through": _TODAY + timedelta(days=60),
+                                                 "view_name": _TODAY})
+    got = _cli(folder, capsys)
+    assert (got["state"], got["tilts_apply"], got["integrity"]) == ("active", True, "verified")
+    assert got["effective_date"] == str(_TODAY)
+
+
+def test_an_impossible_expiry_is_malformed(tmp_path, capsys):
+    got = _cli(_paired_view(tmp_path / "hv", meta={"valid_through": None, "auto_expire_days": 99999999}), capsys)
+    assert (got["state"], got["tilts_apply"]) == ("malformed", False)
+
+
+@pytest.mark.parametrize("extra", ["extraction: x\n", "extraction: [1]\n", "tilts: &a {b: *a}\n"])
+def test_an_odd_view_file_is_refused_without_a_crash(tmp_path, capsys, extra):
+    view = _paired_view(tmp_path / "hv") / "view.yaml"
+    data = yaml.safe_load(view.read_text())
+    data.pop(extra.split(":")[0])
+    view.write_text(yaml.safe_dump(data) + extra)
+    got = _cli(tmp_path / "hv", capsys)
+    assert (got["tilts_apply"], got["integrity"]) == (False, "drift")
+
+
+def test_the_plain_banner_reports_drift_too(tmp_path, capsys):
+    folder = _paired_view(tmp_path / "hv", front={"version_id": "v-2"})
+    assert view_status.main(["--dir", str(folder), "--exit-code-by-state"]) == 2
+    assert "out of sync" in capsys.readouterr().out
+
+
+def test_the_loader_tells_the_model_to_compute_no_hash():
+    text = (Path(view_status.__file__).parent / "loader.md").read_text(encoding="utf-8")
+    section = text[text.index("## 2. "):text.index("### Failure handling")]
+    assert "never compute a hash yourself" in section and "Recompute" not in section

@@ -41,7 +41,6 @@ its failure neither blocks nor rolls back a commit.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import stat
@@ -60,6 +59,7 @@ if str(_HOUSE_VIEW_DIR) not in sys.path:
 # tests/test_e2e_concurrency.py:423-424 would not reach it and the maker/judge
 # serialization test would time out at :429 instead of failing loudly.
 import audit_chain  # noqa: E402
+from view_status import compute_prose_body_hash, compute_view_hash, hash_prose_body  # noqa: E402,F401
 
 WRITABLE = frozenset({"view.yaml", "prose.md", "provenance.yaml"})
 # What yaml.safe_load can raise on hostile or hand-edited text besides
@@ -189,95 +189,6 @@ class CommitPartiallyApplied(audit_chain.AuditChainError):
     error_code = "commit_partially_applied"
 
 
-def _is_empty(v: Any) -> bool:
-    """Per schema.yaml §view_hash Rule 2. The bool guard and the numeric-zero
-    case are both load-bearing: tilts default to 0 across every pillar, sector
-    and region, and `False == 0` in Python."""
-    if isinstance(v, bool):
-        return False
-    if v is None:
-        return True
-    if isinstance(v, (int, float)) and v == 0:
-        return True
-    return v == "" or v == [] or v == {}
-
-
-def _strip_empty(obj: Any) -> Any:
-    """Post-order: ALWAYS recurse first, THEN decide whether to drop.
-
-    A container that only becomes empty after its children are stripped must
-    still be dropped. Testing before recursing (pre-order) leaves residual
-    empty containers and yields a different digest.
-    """
-    if isinstance(obj, dict):
-        out: dict[str, Any] = {}
-        for k, v in obj.items():
-            v = _strip_empty(v)
-            if _is_empty(v):
-                continue
-            out[k] = v
-        return out
-    if isinstance(obj, list):
-        result = []
-        for x in obj:
-            y = _strip_empty(x)
-            if _is_empty(y):
-                continue
-            result.append(y)
-        return result
-    return obj
-
-
-def compute_view_hash(view: dict[str, Any]) -> str:
-    """Canonical ``view_hash`` over the tilts/excludes subtrees.
-
-    Byte-identical to maker._compute_view_hash, stress.compute_view_hash, and
-    the oracle in tests/test_view_hash.py. Keep it that way -- any deviation
-    breaks hash round-trip for every view already saved.
-
-    Note the body shape: both keys are ALWAYS present and only their VALUES
-    are stripped. Stripping the outer dict instead would drop an empty
-    ``excludes`` entirely and change the digest.
-    """
-    body = {
-        "tilts": _strip_empty(view.get("tilts", {})),
-        "excludes": _strip_empty(view.get("excludes", []) or []),
-    }
-    canonical = yaml.safe_dump(
-        body,
-        sort_keys=True,
-        default_flow_style=False,
-        allow_unicode=True,
-        width=1_000_000,
-        indent=2,
-    )
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-
-
-def _normalize_newlines(text: str) -> bytes:
-    return text.encode("utf-8").replace(b"\r\n", b"\n").replace(b"\r", b"\n")
-
-
-def hash_prose_body(body: str) -> str:
-    """sha256 of a prose body that has no frontmatter yet.
-
-    For writers that must put the digest INTO the frontmatter they are about
-    to prepend. Equals ``compute_prose_body_hash`` of the assembled file.
-    """
-    return hashlib.sha256(_normalize_newlines(body)).hexdigest()
-
-
-def compute_prose_body_hash(prose_text: str) -> str:
-    """sha256 of the prose body, per schema.yaml "prose_body_hash computation"."""
-    data = _normalize_newlines(prose_text)
-    marker = b"---\n"
-    if data.startswith(marker):
-        end = data.find(marker, len(marker))
-        if end != -1:
-            data = data[end + len(marker):]
-    return hashlib.sha256(data).hexdigest()
-
-
 def validate_write_remove_keys(write: dict[str, Any], remove: frozenset[str]) -> None:
     for key in list(write) + list(remove):
         if key == _AUDIT_FILENAME:
@@ -382,7 +293,7 @@ def _resolve_prose_body_hash(view_dir: Path) -> str | None:
         return None
     # SECURITY: recompute, never read prose_body_hash out of the frontmatter.
     # Trusting the stored field reopens the legacy-view downgrade attack that
-    # loader.md §2 step 3a exists to catch.
+    # loader.md §2 step 2 exists to catch.
     try:
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
@@ -582,6 +493,11 @@ def _validate_row_matches_bytes(write: dict[str, str], audit_entry: dict[str, An
             raise CommitRejected(
                 f"prose paired_yaml_hash {front.get('paired_yaml_hash')!r} != "
                 f"row view_hash {audit_entry['view_hash']!r}"
+            )
+        if front.get("version_id") != audit_entry.get("version_id"):
+            raise CommitRejected(
+                f"prose frontmatter version_id {front.get('version_id')!r} != "
+                f"row version_id {audit_entry.get('version_id')!r}"
             )
         actual_body = compute_prose_body_hash(text)
         if front.get("prose_body_hash") != actual_body:

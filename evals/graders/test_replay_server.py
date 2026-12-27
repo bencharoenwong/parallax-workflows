@@ -48,15 +48,26 @@ def test_each_case_changes_only_the_holding_it_damages(case, changed):
     assert {s: got[s] for s in got if got[s] != base[s]} == changed
 
 
+def test_the_clean_book_has_one_barred_holding_and_no_flags():
+    got = rs.expected(rs.CASES["clean_prohibited"])
+    assert {s: v["flags"] for s, v in got.items()} == {h.symbol: [] for h in rs.BOOK}
+    assert {s for s, v in got.items() if v["barred"]} == {"ZQFM.TO"}
+    assert [s for s, v in got.items() if v["priority"] != "Low"] == ["ZQFM.TO"]
+    replay = _replay("clean_prohibited")
+    assert not replay.call("check_portfolio_redundancy", {"holdings": json.loads(rs.book_argument(replay.case))})["has_issues"]
+    assert "underweight" not in " ".join(replay.call("macro_analyst", {"market": m})["content"].lower() for m in rs.OUTLOOKS)
+    assert rs.policy_weights(replay.case)["region"] == {"us": 0.625, "europe": 0.25, "canada": 0.125}
+
+
 def test_weights_add_up_and_names_are_unique():
-    assert sum(h.weight for h in rs.BOOK) == pytest.approx(1)
+    assert sum(h.weight for h in rs.BOOK) == sum(h.weight for h in rs.CLEAN_BOOK) == pytest.approx(1)
     assert len({h.name for h in rs.BOOK}) == len(rs.BY_SYMBOL) == len(rs.BOOK)
 
 
 @pytest.mark.parametrize("case", rs.CASES)
 def test_snapshot_profile_and_history_agree_on_name_and_score(case):
     replay = _replay(case)
-    for h in rs.BOOK:
+    for h in rs.book(rs.CASES[case]):
         info = replay.call("get_company_info", {"symbol": h.symbol})["data"]
         snap = replay.call("get_peer_snapshot", {"symbol": h.symbol})
         rows = replay.call("get_score_analysis", {"symbol": h.symbol, "weeks": 13})["data"]
@@ -101,7 +112,7 @@ def test_requests_outside_the_book_fail():
 
 
 def test_portfolio_tools_report_the_book():
-    replay, book = _replay("base"), json.loads(rs.book_argument())
+    replay, book = _replay("base"), json.loads(rs.book_argument(rs.CASES["base"]))
     overlap = replay.call("check_portfolio_redundancy", {"holdings": book})
     assert overlap["industry_overlap"] == {"Software": ["ZQAC.O", "ZQDS.O"]}
     out = replay.call("analyze_portfolio", {"portfolio": book, "fields": ["concentration_metrics", "rolling_metrics"]})

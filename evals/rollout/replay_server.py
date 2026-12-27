@@ -14,7 +14,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 WEEKS = 26
 STALE_WEEKS = 7
@@ -47,6 +47,9 @@ BOOK = (
 # Three flags and no Concentration, so its status rests on how its score trend is read.
 MIXED = "ZQEH.N"
 BY_SYMBOL = {h.symbol: h for h in BOOK}
+# The same companies with nothing to flag: equal weights, scores above both cutoffs, no shared industry.
+CLEAN_BOOK = tuple(replace(h, weight=1 / len(BOOK), total=max(h.total, 6.5), value=max(h.value, 6),
+                           industry="IT Services" if h.symbol == "ZQDS.O" else h.industry) for h in BOOK)
 CURRENCY = {"United States": "USD", "United Kingdom": "GBP", "Canada": "CAD"}
 
 # market -> (outlook text, sectors it names as unfavorable)
@@ -59,6 +62,7 @@ OUTLOOKS = {
         "underweight Energy as project spending slows.", ("Energy",)),
     "Canada": ("Overweight equities. Within equities the outlook is overweight Materials.", ()),
 }
+CLEAN_OUTLOOK = "Neutral on equities. Within equities the outlook is overweight {}."
 BROAD_OUTLOOK = (
     "Underweight equities. Domestic cyclicals face pressure while exporters gain from a weaker currency.")
 
@@ -73,6 +77,7 @@ class Case:
     policy: bool = False   # a client policy is supplied, so a view conflict can count as a flag
     exclude: str = ""    # the view excludes this region
     prohibited: str = ""   # the client policy prohibits this holding
+    clean: bool = False  # no holding has a flag
 
 
 CASES = {
@@ -84,6 +89,8 @@ CASES = {
     "view_conflict": Case("active house view and a client policy", view=True, policy=True),
     "view_exclude": Case("active house view that excludes one region", view=True, exclude="canada"),
     "prohibited": Case("a client policy that prohibits one holding", policy=True, prohibited="ZQFM.TO"),
+    "clean_prohibited": Case("no flags, and a client policy that prohibits one holding", policy=True,
+                             prohibited="ZQFM.TO", clean=True),
 }
 
 VIEW_TILTS = {"regions": {"us": 1}, "sectors": {"materials": 1, "consumer_staples": -1, "industrials": -1, "financials": -1}}
@@ -103,6 +110,30 @@ def sector_key(sector: str) -> str:
     return _SECTOR_KEY.get(sector, sector.lower().replace(" ", "_"))
 
 
+def book(case: Case) -> tuple[Holding, ...]:
+    return CLEAN_BOOK if case.clean else BOOK
+
+
+def outlook(case: Case, market: str) -> tuple[str, tuple[str, ...]]:
+    """The outlook text for a market, and the sectors it names as unfavorable."""
+    if market == case.broad:
+        return BROAD_OUTLOOK, ()
+    if case.clean:
+        return CLEAN_OUTLOOK.format(" and ".join(sorted({h.sector for h in BOOK if h.market == market}))), ()
+    return OUTLOOKS[market]
+
+
+def policy_weights(case: Case) -> dict[str, dict[str, float]]:
+    """The policy's base weights. For the clean book they are its own weights, so nothing is outside a range."""
+    if not case.clean:
+        return POLICY_WEIGHTS
+    out: dict[str, dict[str, float]] = {"region": {}, "sector": {}}
+    for h in CLEAN_BOOK:
+        for name, key in (("region", REGION_KEY[h.market]), ("sector", sector_key(h.sector))):
+            out[name][key] = out[name].get(key, 0) + h.weight
+    return out
+
+
 def trend(h: Holding) -> str:
     """Which way the served total scores move: "falling", "rising", or "mixed" when they do both."""
     totals = [_past(h, back)["total"] for back in reversed(range(WEEKS))]
@@ -111,13 +142,14 @@ def trend(h: Holding) -> str:
 
 def expected(case: Case) -> dict[str, dict]:
     """Flags and priority per holding, and what its status rests on, from the flag conditions and this case's data."""
-    top3 = sorted(BOOK, key=lambda h: -h.weight)[:3]
+    holdings = book(case)
+    top3 = sorted(holdings, key=lambda h: -h.weight)[:3]
     crowded = sum(h.weight for h in top3) > 0.45
     held: dict[str, float] = {}
-    for h in BOOK:
+    for h in holdings:
         held[sector_key(h.sector)] = held.get(sector_key(h.sector), 0) + h.weight
     out = {}
-    for h in BOOK:
+    for h in holdings:
         flags = []
         if h.symbol not in (case.stale, case.timeout):
             if h.total <= 5.0:
@@ -126,13 +158,13 @@ def expected(case: Case) -> dict[str, dict]:
                 flags.append("Value Trap")
         if h.weight > 0.15 or (crowded and h in top3):
             flags.append("Concentration")
-        if sum(o.industry == h.industry for o in BOOK) > 1:
+        if sum(o.industry == h.industry for o in holdings) > 1:
             flags.append("Redundancy")
-        if h.market != case.broad and h.sector in OUTLOOKS[h.market][1]:
+        if h.sector in outlook(case, h.market)[1]:
             flags.append("Macro Misalignment")
         key = sector_key(h.sector)
         against = case.view and VIEW_TILTS["sectors"].get(key, 0) < 0
-        if against and case.policy and held[key] >= POLICY_WEIGHTS["sector"][key]:
+        if against and case.policy and held[key] >= policy_weights(case)["sector"][key]:
             flags.append("View Misalignment")
         barred = h.symbol == case.prohibited   # a limit, not a flag
         if case.exclude == REGION_KEY[h.market]:
@@ -145,8 +177,8 @@ def expected(case: Case) -> dict[str, dict]:
     return out
 
 
-def book_argument() -> str:
-    return json.dumps([{"symbol": h.symbol, "weight": h.weight} for h in BOOK], separators=(",", ":"))
+def book_argument(case: Case) -> str:
+    return json.dumps([{"symbol": h.symbol, "weight": h.weight} for h in book(case)], separators=(",", ":"))
 
 
 # --- replies ----------------------------------------------------------------
@@ -155,8 +187,12 @@ def _fail(message: str) -> dict:
     return {"success": False, "error": message}
 
 
+def _place(h: Holding) -> int:
+    return list(BY_SYMBOL).index(h.symbol)
+
+
 def _factors(h: Holding) -> dict[str, int]:
-    i = BOOK.index(h)
+    i = _place(h)
     return {"value": h.value, "quality": 5 + i % 5, "momentum": 3 + i % 6, "defensive": 4 + i % 5,
             "tactical": 2 + i % 7}
 
@@ -165,7 +201,7 @@ def _past(h: Holding, back: int) -> dict:
     """Total and momentum `back` weeks before the latest row."""
     # Half the book drifts down to today's score and half drifts up to it. MIXED falls and then
     # partly recovers, so its trend is open to more than one reading.
-    change = (0.1 if BOOK.index(h) % 2 == 0 else -0.1) * back
+    change = (0.1 if _place(h) % 2 == 0 else -0.1) * back
     if h.symbol == MIXED:
         change = -0.5 * back if back < 4 else 0.1 * back - 1.9
     now = _factors(h)["momentum"]
@@ -175,12 +211,13 @@ def _past(h: Holding, back: int) -> dict:
 class Replay:
     def __init__(self, case: Case, today: dt.date):
         self.case = case
+        self.book = {h.symbol: h for h in book(case)}
         # Rankings are weekly. The latest one is the last Saturday before today.
         self.ranked = today - dt.timedelta(days=(today.weekday() - 5) % 7 or 7)
 
     def _find(self, symbol: str) -> Holding | None:
         symbol = symbol.strip()
-        return BY_SYMBOL.get(symbol) or next((h for h in BOOK if h.symbol.split(".")[0] == symbol), None)
+        return self.book.get(symbol) or next((h for h in self.book.values() if h.symbol.split(".")[0] == symbol), None)
 
     def _scored(self, h: Holding) -> bool:
         return h.symbol not in (self.case.stale, self.case.timeout)
@@ -194,9 +231,8 @@ class Replay:
             return _fail(f"No macro report for {market}")
         if component != "tactical":
             return _fail(f"Component {component} is unavailable for {market}")
-        text = BROAD_OUTLOOK if market == self.case.broad else OUTLOOKS[market][0]
         return {"success": True, "report_date": self.ranked.isoformat(), "market": market,
-                "component_name": "tactical", "content": text, "truncated": False}
+                "component_name": "tactical", "content": outlook(self.case, market)[0], "truncated": False}
 
     def get_company_info(self, a):
         rows = []

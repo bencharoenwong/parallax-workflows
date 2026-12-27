@@ -32,6 +32,9 @@ All notable changes to `parallax-workflows`. Dates in YYYY-MM-DD.
 
 ### Fixed
 
+- An active house view is no longer dropped because a session worked out its fingerprint wrongly. `view_status.py` now checks that the view matches its prose and returns the answer, so a workflow that reads a view no longer computes the hash itself.
+- `/parallax-rebalance` shows Attention when the client policy prohibits a holding, or when the user or the house view excludes one, even if nothing else is flagged. `/parallax-client-review` already did for a prohibited holding and a house-view exclusion.
+- The shared priority table lists a holding over a checked position cap as High, as `/parallax-rebalance` already did. A house-view conflict alone is enough for a closer look at a holding in `/parallax-client-review`.
 - `/parallax-client-review` gives the same priority for the same flags each time. A house-view conflict counts as one flag, so a holding with no other flag is Low, as in `/parallax-rebalance`. A holding that the view excludes or the client policy prohibits is High at any number of flags, and any other holding with no flags shows Low instead of a blank. Holdings for Review has one row per holding.
 - `/parallax-rebalance` and `/parallax-client-review` no longer use an old score-history row as a holding's score. A row counts only if it has the latest ranking date of a holding with a current score. A Macro Misalignment flag needs an outlook that names the holding's sector, and reads as not checked when the outlook names no sector.
 - `/parallax-rebalance` takes the status of each policy range from the policy helper.

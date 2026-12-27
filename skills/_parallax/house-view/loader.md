@@ -34,16 +34,13 @@ On successful load, the loader MUST emit an explicit log line: `"Active house vi
 Run these checks in order. On any failure, behave per "Failure handling" below — do NOT silently apply a broken view.
 
 1. **Read** `view.yaml` and `prose.md`. Note `metadata.schema_version` (int) — if absent, treat as `schema_version = 0` (legacy pre-0.5c view written before the field was mandatory). Gate optional-field reads (`calibration_status`, future additions) on schema version: v0 views get default values per each field's "absence-means" rule; v1 views MUST have all v1 fields present and the loader may fail-closed if they are missing.
-2. **Recompute** `view_hash = sha256(canonical_yaml_body)` per schema.yaml §"view_hash computation".
-3. **Verify** `prose.md` frontmatter `paired_yaml_hash == view_hash`. If mismatch → drift detected (YAML body changed without re-pairing).
-3a. **Verify prose body integrity** — recompute `prose_body_hash` per schema.yaml §"prose_body_hash computation" and compare to `prose.md` frontmatter `prose_body_hash`. If mismatch → drift detected (prose body changed without re-pairing). Two narrow backward-compat carve-outs apply when the frontmatter field is **missing**:
-
-    - If `metadata.upload_timestamp < 2026-04-24T00:00:00Z` → legacy view. Skip the check and surface a **visible warning in the load preamble** (not a silent one-time note): "Legacy view: prose body integrity not verified. Re-pair via `/parallax-load-house-view --re-pair` to enable." Do not allow downstream consumers to silently ignore — the warning MUST appear in rendered output alongside the view-active banner.
-    - If `metadata.upload_timestamp >= 2026-04-24T00:00:00Z` → **hard drift failure**. The field was required at save time for every post-2026-04-24 view; its absence means the frontmatter was tampered with or the writer skipped the step. Emit the standard drift message and refuse to apply the view. This closes the "legacy-view downgrade attack" where an adversary removes `prose_body_hash` from frontmatter to degrade the gate to a soft warning.
-4. **Verify** `metadata.version_id == prose.md frontmatter version_id`.
-5. **Verify** `extraction.uploader_confirmed == true`.
-6. **Check expiry (delegate to `view_status` helper — operator-agnostic):**
-   - Use the result of the §1 helper run (Python callers import `view_status.compute_status()`). The helper is the single source of truth for date math; do NOT recompute days-remaining inline. This keeps the banner identical across operator LLMs (Claude / GPT / Gemini).
+2. **Check integrity (delegate to the `view_status` helper):** the §1 helper run already compared the view with its prose, so read its `integrity` field and never compute a hash yourself. The helper checks `paired_yaml_hash`, `prose_body_hash`, `version_id` and `uploader_confirmed` per schema.yaml.
+   - `verified`: apply the view, subject to step 3.
+   - `legacy`: apply it, subject to step 3. The view was saved before 2026-04-24, when `prose_body_hash` became required. The `banner` carries the warning, which MUST appear in the rendered output.
+   - `drift` or `unconfirmed`: do not apply the view. The helper returns `tilts_apply: false`. Its `state` is `malformed`, or the date state when the dates already block the view. Surface its `banner`. A view saved from 2026-04-24 on without a `prose_body_hash` is drift.
+   - `null`: there is no view.
+3. **Check expiry (delegate to `view_status` helper — operator-agnostic):**
+   - Use the result of the §1 helper run (Python callers import `view_status.checked_status()`). The helper is the single source of truth for date math; do NOT recompute days-remaining inline. This keeps the banner identical across operator LLMs (Claude / GPT / Gemini).
    - The helper returns one of: `none | malformed | not_yet_effective | expired | critical | warning | active`. It also returns `banner` (the exact string to surface) and `tilts_apply` (whether downstream multipliers should run).
    - **Hard-block states** (`tilts_apply == false`): `none`, `malformed`, `expired`, `not_yet_effective`. Emit the helper's `banner` verbatim and skip §3-§5 multiplier application.
    - **Soft states** (`tilts_apply == true`): `active`, `warning`, `critical`. Emit the helper's `banner` in the load preamble, then continue with §3.
@@ -52,7 +49,7 @@ Run these checks in order. On any failure, behave per "Failure handling" below �
      - Effective expiry = `metadata.valid_through` if non-null, else `metadata.effective_date + metadata.auto_expire_days`.
      - `today > effective_expiry` → expired.
      - `today < metadata.effective_date` → not yet effective.
-7. **Surface low-confidence warnings**: any `extraction.extraction_confidence[field] < 0.6` → list in load preamble.
+4. **Surface low-confidence warnings**: any `extraction.extraction_confidence[field] < 0.6` → list in load preamble.
 
 ### Failure handling
 
@@ -64,7 +61,7 @@ Run these checks in order. On any failure, behave per "Failure handling" below �
 | `uploader_confirmed = false` | DO NOT apply tilts. Emit: "House view extraction was never confirmed by uploader. Run `/parallax-load-house-view` to confirm." |
 | Expired | DO NOT apply tilts. Emit: "Active house view '[view_name]' expired [N] days ago. Falling back to neutral. Update via `/parallax-load-house-view --extend`." |
 | Not yet effective | DO NOT apply tilts. Emit: "House view '[view_name]' becomes effective on [date]. Running without view until then." |
-| Malformed window (both `effective_date` and `valid_through` null) | DO NOT apply tilts. Emit per §2 step 6 guard. |
+| Malformed window (both `effective_date` and `valid_through` null) | DO NOT apply tilts. Emit per §2 step 3 guard. |
 | Low-confidence fields | Apply tilts, but include in load preamble: "House view loaded with low extraction confidence on: [field list]. Verify before acting." |
 
 ### Soft-warning thresholds

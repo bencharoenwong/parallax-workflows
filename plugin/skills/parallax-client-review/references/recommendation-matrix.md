@@ -2,11 +2,11 @@
 
 ## Priority Levels
 
-Priority is determined by the number of flags on a single holding. With an active house view, View Misalignment counts as one flag, the same as a health flag. View Excluded, or a holding the client policy prohibits, is High at any count.
+Priority is determined by the number of flags on a single holding. With an active house view, View Misalignment counts as one flag, the same as a health flag. View Excluded, or a holding the client policy prohibits, is High at any count. In a workflow that checks each holding against a position cap or the user's own exclusions, as `parallax-rebalance` does, a holding outside one of those is High too. `parallax-client-review` checks neither. A region or sector range is a limit on the book, not on a holding.
 
 | Priority | Condition |
 |---|---|
-| **High** | 3+ flags overlap on one holding, or View Excluded, or a holding the client policy prohibits |
+| **High** | 3+ flags overlap on one holding, or View Excluded, or a holding the client policy prohibits, or a holding over a checked position cap or user exclusion |
 | **Medium** | 2 flags overlap on one holding, when no High condition applies |
 | **Low** | 1 flag or none, when no High condition applies. Write Low for a holding with no flags, never a dash or "n/a" |
 
@@ -51,7 +51,7 @@ When deciding which holdings to analyze in detail:
 
 ### Selection Criteria (any of)
 - Weight > 10% of portfolio
-- Flagged by any health flag
+- Any flag, View Misalignment and View Excluded included
 - In a sector with macro misalignment
 
 ### Constraints

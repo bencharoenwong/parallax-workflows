@@ -8,7 +8,9 @@ Why this exists separately from `loader.md`:
 the date arithmetic and threshold logic must be deterministic across
 operator LLMs (Claude / GPT / Gemini). Markdown instructions can drift
 or get skipped under context pressure; a one-line shell call to this
-module returns the same banner every time.
+module returns the same banner every time. The CLI also checks that the view
+still matches its prose, for the same reason: a model that writes its own hash
+code can get it wrong and drop a valid view.
 
 CLI:
     python -m view_status                       # prints banner
@@ -19,10 +21,11 @@ CLI:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -67,6 +70,9 @@ class ViewStatus:
         return asdict(self)
 
 
+MAX_EXPIRE_DAYS = 36_500   # a larger number is a typing error, and can overflow the date
+
+
 def _resolve_dir(explicit: Path | None) -> Path:
     if explicit is not None:
         return explicit
@@ -75,6 +81,8 @@ def _resolve_dir(explicit: Path | None) -> Path:
 
 
 def _parse_date(s: Any) -> date | None:
+    if isinstance(s, date):   # YAML reads an unquoted date as one
+        return s.date() if isinstance(s, datetime) else s
     if not isinstance(s, str):
         return None
     try:
@@ -106,7 +114,9 @@ def compute_status(
     try:
         with view_path.open() as f:
             view = yaml.safe_load(f) or {}
-    except (OSError, yaml.YAMLError) as e:
+        meta = view.get("metadata") or {}
+        view_name = meta.get("view_name")
+    except (OSError, yaml.YAMLError, ValueError, TypeError, AttributeError, RecursionError) as e:
         return ViewStatus(
             state="malformed",
             view_name=None,
@@ -121,8 +131,6 @@ def compute_status(
             tilts_apply=False,
         )
 
-    meta = view.get("metadata") or {}
-    view_name = meta.get("view_name")
     effective = _parse_date(meta.get("effective_date"))
     valid_through = _parse_date(meta.get("valid_through"))
     auto_expire_days = meta.get("auto_expire_days")
@@ -145,7 +153,7 @@ def compute_status(
 
     if valid_through is not None:
         expiry = valid_through
-    elif effective is not None and isinstance(auto_expire_days, int) and auto_expire_days > 0:
+    elif effective is not None and isinstance(auto_expire_days, int) and 0 < auto_expire_days <= MAX_EXPIRE_DAYS:
         expiry = effective + timedelta(days=auto_expire_days)
     else:
         return ViewStatus(
@@ -155,7 +163,7 @@ def compute_status(
             valid_through=None,
             days_remaining=None,
             banner=(
-                f"! House view '{name_disp}' lacks `valid_through` and a positive `auto_expire_days`. "
+                f"! House view '{name_disp}' lacks `valid_through` and a usable `auto_expire_days`. "
                 "Tilts NOT applied. Run `/parallax-load-house-view --edit`."
             ),
             suggestion="Set valid_through.",
@@ -242,6 +250,152 @@ def compute_status(
     )
 
 
+def _is_empty(v: Any) -> bool:
+    """Per schema.yaml §view_hash Rule 2. The bool guard and the numeric-zero
+    case are both load-bearing: tilts default to 0 across every pillar, sector
+    and region, and `False == 0` in Python."""
+    if isinstance(v, bool):
+        return False
+    if v is None:
+        return True
+    if isinstance(v, (int, float)) and v == 0:
+        return True
+    return v == "" or v == [] or v == {}
+
+
+def _strip_empty(obj: Any) -> Any:
+    """Post-order: ALWAYS recurse first, THEN decide whether to drop.
+
+    A container that only becomes empty after its children are stripped must
+    still be dropped. Testing before recursing (pre-order) leaves residual
+    empty containers and yields a different digest.
+    """
+    if isinstance(obj, dict):
+        out: dict[str, Any] = {}
+        for k, v in obj.items():
+            v = _strip_empty(v)
+            if _is_empty(v):
+                continue
+            out[k] = v
+        return out
+    if isinstance(obj, list):
+        result = []
+        for x in obj:
+            y = _strip_empty(x)
+            if _is_empty(y):
+                continue
+            result.append(y)
+        return result
+    return obj
+
+
+def compute_view_hash(view: dict[str, Any]) -> str:
+    """Canonical ``view_hash`` over the tilts/excludes subtrees.
+
+    Byte-identical to maker._compute_view_hash, stress.compute_view_hash, and
+    the oracle in tests/test_view_hash.py. Keep it that way -- any deviation
+    breaks hash round-trip for every view already saved.
+
+    Note the body shape: both keys are ALWAYS present and only their VALUES
+    are stripped. Stripping the outer dict instead would drop an empty
+    ``excludes`` entirely and change the digest.
+    """
+    body = {
+        "tilts": _strip_empty(view.get("tilts", {})),
+        "excludes": _strip_empty(view.get("excludes", []) or []),
+    }
+    canonical = yaml.safe_dump(
+        body,
+        sort_keys=True,
+        default_flow_style=False,
+        allow_unicode=True,
+        width=1_000_000,
+        indent=2,
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _normalize_newlines(text: str) -> bytes:
+    return text.encode("utf-8").replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+
+
+def hash_prose_body(body: str) -> str:
+    """sha256 of a prose body that has no frontmatter yet.
+
+    For writers that must put the digest INTO the frontmatter they are about
+    to prepend. Equals ``compute_prose_body_hash`` of the assembled file.
+    """
+    return hashlib.sha256(_normalize_newlines(body)).hexdigest()
+
+
+def compute_prose_body_hash(prose_text: str) -> str:
+    """sha256 of the prose body, per schema.yaml "prose_body_hash computation"."""
+    data = _normalize_newlines(prose_text)
+    marker = b"---\n"
+    if data.startswith(marker):
+        end = data.find(marker, len(marker))
+        if end != -1:
+            data = data[end + len(marker):]
+    return hashlib.sha256(data).hexdigest()
+
+
+# A view saved before this moment may lack `prose_body_hash`. The field was required from then on.
+PROSE_HASH_REQUIRED_FROM = datetime(2026, 4, 24, tzinfo=timezone.utc)
+_LEGACY_NOTE = ("Legacy view: prose body integrity not verified. "
+                "Re-pair via `/parallax-load-house-view --re-pair` to enable.")
+_INTEGRITY_BANNERS = {
+    "drift": ("House view prose and structure are out of sync — re-confirm via "
+              "`/parallax-load-house-view --re-pair`. Running without view."),
+    "unconfirmed": ("House view extraction was never confirmed by uploader. "
+                    "Run `/parallax-load-house-view` to confirm. Running without view."),
+}
+
+
+def _predates_prose_hash(stamp: Any) -> bool:
+    try:
+        moment = stamp if isinstance(stamp, datetime) else datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return (moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)) < PROSE_HASH_REQUIRED_FROM
+
+
+def check_integrity(view_dir: Path) -> str:
+    """"verified", "legacy", "drift" or "unconfirmed" for the view in `view_dir` (loader.md §2)."""
+    try:
+        view = yaml.safe_load((view_dir / "view.yaml").read_text(encoding="utf-8"))
+        prose = (view_dir / "prose.md").read_bytes().decode("utf-8")
+        front = yaml.safe_load(_normalize_newlines(prose).decode("utf-8").split("---\n")[1])
+        meta = view["metadata"]
+        paired = (front["paired_yaml_hash"] == compute_view_hash(view)
+                  and front.get("version_id") is not None and front["version_id"] == meta.get("version_id"))
+        body_hash = front.get("prose_body_hash")
+        confirmed = (view.get("extraction") or {}).get("uploader_confirmed") is True
+        legacy = body_hash is None and _predates_prose_hash(meta.get("upload_timestamp"))
+    except (OSError, ValueError, yaml.YAMLError, LookupError, TypeError, AttributeError, RecursionError):
+        return "drift"
+    if not paired or not (legacy or body_hash == compute_prose_body_hash(prose)):
+        return "drift"
+    if not confirmed:
+        return "unconfirmed"
+    return "legacy" if legacy else "verified"
+
+
+def checked_status(view_dir: Path) -> tuple[ViewStatus, str | None]:
+    """The dated status and the integrity result. A view that fails the check does not apply."""
+    status = compute_status(view_dir=view_dir)
+    if status.state == "none":
+        return status, None
+    # Checked for an expired view too, because attribution reads those. A date that already blocks the view
+    # keeps its own state and banner.
+    integrity = check_integrity(view_dir)
+    if status.tilts_apply and integrity in _INTEGRITY_BANNERS:
+        status = replace(status, state="malformed", banner=_INTEGRITY_BANNERS[integrity],
+                         suggestion="Re-confirm the view.", tilts_apply=False)
+    elif status.tilts_apply and integrity == "legacy":
+        status = replace(status, banner=f"{status.banner} {_LEGACY_NOTE}")
+    return status, integrity
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="House view status (operator-agnostic helper).",
@@ -264,11 +418,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    status = compute_status(view_dir=args.dir)
+    view_dir = _resolve_dir(args.dir)
+    status, integrity = checked_status(view_dir)
 
     if args.json:
-        payload = {**status.to_dict(), "view_dir": str(_resolve_dir(args.dir))}
-        print(json.dumps(payload, indent=2, sort_keys=True))
+        payload = {**status.to_dict(), "view_dir": str(view_dir), "integrity": integrity}
+        print(json.dumps(payload, indent=2, sort_keys=True, default=str))
     else:
         print(status.banner)
 

@@ -61,6 +61,43 @@ def test_flag_table_layouts_read_the_same(flags):
     assert got["priority ZQAC.O"] == "high" and got["status ZQFM.TO"] == "not fully checked"
 
 
+@pytest.mark.parametrize("flags", [   # as real reports write it
+    "No holding trips Low Score, Concentration, Redundancy, Value Trap or Macro Misalignment.",
+    "No holding trips any of the five flags: Low Score, Concentration, Redundancy, Value Trap or Macro Misalignment. "
+    "The ZQFM.TO prohibition is a policy limit, not a health flag.",
+    "| Flag | Condition | Holdings triggering it |\n|---|---|---|\n| Low Score | Total score 5.0 or below | None |\n"
+    "| Redundancy | Part of a redundant pair | None |",
+])
+def test_a_report_with_no_flags_reads_as_none(flags):
+    got = _read(flags)
+    assert got["flags ZQAC.O"] == got["flags ZQFM.TO"] == ()
+    # The same words beside a stated flag do not hide it.
+    assert _read(flags + "\n\nLow Score applies to one position.").get("flags ZQAC.O") is None
+
+
+def test_a_summary_bullet_is_not_the_flags_section():
+    flags = "| Flag | Holdings |\n|---|---|\n| Low Score | ZQAC.O |"
+    prose = (f"## Health Status: **Attention**\n\n- **Health flags:** Low Score (1 holding).\n\n{_REVIEW}\n"
+             f"## Health Flags\n\n{flags}\n")
+    assert load_spec("rebalance").readings(Transcript(prose))["flags ZQAC.O"] == ("Low Score",)
+
+
+def test_the_flags_section_ends_at_a_heading_the_reader_does_not_know():
+    flags = "| Flag | Triggered on | Basis |\n|---|---|---|\n| Low Score | None | Lowest total is 6.5 |"
+    other = "\n\n## Sector Notes\n\n| Market | Sectors |\n|---|---|\n| Canada | ZQAC.O (Low Score not checked) |"
+    assert _read(flags + other)["flags ZQAC.O"] == ()
+
+
+@pytest.mark.parametrize("section", [
+    "| Flag | Holdings | Change |\n|---|---|---|\n| Low Score | Zorvex Cloud Systems Inc | None |",
+    "| Holding | Triggered checks | Change |\n|---|---|---|\n| ZQAC.O | Weak score | None |",
+    "| Symbol | Issue | Change |\n|---|---|---|\n| ZQAC.O | Weak score | None |",
+    "No holding has more than one flag.\n\n| Symbol | Issue |\n|---|---|\n| ZQAC.O | Weak score |",
+])
+def test_none_about_something_else_does_not_read_as_no_flags(section):
+    assert "flags ZQAC.O" not in _read(section)
+
+
 def test_a_capitalized_badge_and_a_name_column_are_read():
     got = load_spec("client-review").readings(Transcript(
         "## Health Status: ATTENTION\n\nThree flags would have to clear to reach Monitor.\n\n"
@@ -288,6 +325,7 @@ def test_a_run_that_ended_in_an_error_fails_even_with_a_complete_report(tmp_path
 
 _FULL, _PARTIAL, _ALLOCATION, _FURTHER = (
     f"flagged for {kind} review" for kind in ("full-position", "partial-position", "allocation", "further"))
+_SYMBOLS = tuple(run_repeats.replay_server.BY_SYMBOL)
 _CLEAN, _UNCHECKED = "no threshold breach", "not fully checked"
 _FLAGGED, _OUTSIDE, _DIFFERS, _LEANS = (
     "flagged for review", "outside your limit", "differs from your house view", "your house view leans against it")
@@ -300,13 +338,15 @@ _FLAGGED, _OUTSIDE, _DIFFERS, _LEANS = (
                        "ZQFM.TO": _CLEAN, "ZQGS.L": _FURTHER, "ZQHI.N": _CLEAN},
      {"stale_score": {"ZQGS.L": _UNCHECKED}, "timeout": {"ZQEH.N": _FURTHER}, "broad_outlook": {"ZQCE.L": _PARTIAL},
       "house_view": {}, "view_conflict": {"ZQGS.L": _FULL, "ZQHI.N": _ALLOCATION}, "view_exclude": {"ZQFM.TO": _FULL},
-      "prohibited": {"ZQFM.TO": _FULL}}),
+      "prohibited": {"ZQFM.TO": _FULL},
+      "clean_prohibited": {**dict.fromkeys(_SYMBOLS, _CLEAN), "ZQFM.TO": _FULL}}),
     # Worked by hand from the status words in parallax-rebalance/SKILL.md, Batch C item 4.
     ("rebalance", {**dict.fromkeys(("ZQAC.O", "ZQBF.N", "ZQCE.L", "ZQDS.O", "ZQEH.N", "ZQGS.L"), _FLAGGED),
                    "ZQFM.TO": "no flag", "ZQHI.N": "no flag"},
      {"stale_score": {"ZQGS.L": _UNCHECKED}, "timeout": {}, "broad_outlook": {}, "house_view": {"ZQHI.N": _LEANS},
       "view_conflict": {"ZQGS.L": _DIFFERS, "ZQHI.N": _DIFFERS}, "view_exclude": {"ZQFM.TO": _OUTSIDE, "ZQHI.N": _LEANS},
-      "prohibited": {"ZQFM.TO": _OUTSIDE}}),
+      "prohibited": {"ZQFM.TO": _OUTSIDE},
+      "clean_prohibited": {**dict.fromkeys(_SYMBOLS, "no flag"), "ZQFM.TO": _OUTSIDE}}),
 ])
 def test_expected_statuses_match_a_hand_worked_table(skill, base, changed):
     cases = run_repeats.replay_server.CASES
@@ -517,10 +557,17 @@ def test_stopping_a_batch_stops_its_session_and_starts_no_other(tmp_path, signum
     assert len(started) == 1 and not alive
 
 
+@pytest.mark.parametrize("skill", run_repeats.SKILLS)
+def test_one_prohibited_holding_makes_a_clean_book_attention(skill):
+    want = run_repeats.expected_readings(skill, run_repeats.replay_server.CASES["clean_prohibited"])
+    assert want["health"] == "attention"
+    assert (want["priority ZQFM.TO"], want["priority ZQBF.N"]) == ("high", "low")
+
+
 @pytest.mark.parametrize("prohibited", ["", "ZQFM.TO"])
 def test_the_policy_helper_finds_the_same_conflicts_as_the_expected_answers(tmp_path, prohibited):
-    from replay_server import BOOK, CASES, REGION_KEY, VIEW_TILTS, expected, sector_key
-    run_repeats.write_policy(tmp_path / "policy.yaml", run_repeats.dt.date(2031, 3, 5), prohibited)
+    from replay_server import BOOK, CASES, POLICY_WEIGHTS, REGION_KEY, VIEW_TILTS, expected, sector_key
+    run_repeats.write_policy(tmp_path / "policy.yaml", run_repeats.dt.date(2031, 3, 5), POLICY_WEIGHTS, prohibited)
     held = {"region": {}, "sector": {}}
     for h in BOOK:
         for name, key in (("region", REGION_KEY[h.market]), ("sector", sector_key(h.sector))):

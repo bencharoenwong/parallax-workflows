@@ -40,8 +40,8 @@ default remains flag-only, unlogged.
 Run the `loader.md` §2 validation chain **read-only** — do not apply tilts, do not write:
 
 - Read `view.yaml` + `prose.md`; note `metadata.schema_version` (absent → v0 legacy).
-- Verify `view_hash`, `paired_yaml_hash`, `prose_body_hash`, `version_id`, and
-  `uploader_confirmed == true`. On any drift / unconfirmed failure → **do not flag against a broken
+- Read the `integrity` field of the `view_status` helper run below; never compute a hash yourself. On
+  `drift` or `unconfirmed` → **do not flag against a broken
   view**; render the one-line `loader.md` "Failure handling" message and continue the report with no
   house-view section.
 - Resolve expiry via the `view_status` helper: `run-shell` exactly
@@ -52,7 +52,7 @@ Run the `loader.md` §2 validation chain **read-only** — do not apply tilts, d
   preamble, exactly as §2 requires.
 
 The active-view banner is **required** in the load preamble whenever a view is present (loader.md
-§5.1 / §2 step 6) — even when no conflict fires, the reader must see which lens was checked.
+§5.1 / §2 step 3) — even when no conflict fires, the reader must see which lens was checked.
 
 ## Step 2 — Detect thesis-vs-view conflicts
 

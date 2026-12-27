@@ -171,7 +171,7 @@ SPEC = EvalSpec(
         {
             "id": "health_status_consistent",  # COPIED
             "statement": "The Health Status badge (Healthy/Monitor/Attention) is consistent with the number and severity of flags in the Health Flags table.",
-            "pass_when": "More/severe flags -> Monitor/Attention; no/minor flags -> Healthy. Badge and flags agree.",
+            "pass_when": "More/severe flags -> Monitor/Attention; no/minor flags -> Healthy. An excluded or prohibited holding -> Attention; a holding over a cap -> at least Monitor, whatever the flags. Badge and findings agree.",
         },
         {
             "id": "holdings_review_cites_findings",  # ADAPTED

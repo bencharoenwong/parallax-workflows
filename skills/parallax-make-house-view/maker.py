@@ -1206,7 +1206,7 @@ def render_status(view_dir: Path | None = None) -> str:
         skill = "unknown"
     is_synth = skill.startswith("parallax-make-house-view")
 
-    status_helper = view_status.compute_status(view_dir=view_dir)
+    status_helper, _ = view_status.checked_status(view_dir)
 
     lines = [
         status_helper.banner,

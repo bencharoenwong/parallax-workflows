@@ -1159,13 +1159,40 @@ def test_a_non_oserror_after_a_rename_is_a_partial_apply(tmp_path, monkeypatch):
     view_hash = view_commit.compute_view_hash({})
     prose_body = "body\n"
     prose = ("---\n" f"paired_yaml_hash: {view_hash}\n"
-             f"prose_body_hash: {view_commit.hash_prose_body(prose_body)}\n---\n" + prose_body)
+             f"prose_body_hash: {view_commit.hash_prose_body(prose_body)}\nversion_id: v2\n---\n" + prose_body)
     with pytest.raises(view_commit.CommitPartiallyApplied):
         view_commit.commit_view(
             tmp_path, write={"view.yaml": "metadata:\n  version_id: v2\n", "prose.md": prose},
             remove=frozenset(), audit_entry=_row(view_hash=view_hash),
             expected_identity={"parent_version_id": "v1"})
     assert not list(tmp_path.glob("*.tmp.*"))
+
+
+def test_prose_that_names_another_version_is_refused(tmp_path):
+    """The status helper reports such a pair as out of sync, so it must not be saved."""
+    _seed(tmp_path)
+    view_hash = view_commit.compute_view_hash({})
+    prose = (f"---\npaired_yaml_hash: {view_hash}\nprose_body_hash: {view_commit.hash_prose_body('body')}\n"
+             "version_id: v1\n---\nbody")
+    with pytest.raises(view_commit.CommitRejected, match="version_id"):
+        view_commit.commit_view(
+            tmp_path, write={"view.yaml": "metadata:\n  version_id: v2\n", "prose.md": prose},
+            remove=frozenset(), audit_entry=_row(view_hash=view_hash),
+            expected_identity={"parent_version_id": "v1"})
+
+
+@pytest.mark.parametrize("line, ok", [("version_id: v1\n", True), ("version_id: v0\n", False), ("", False)])
+def test_a_re_pair_writes_the_version_the_view_names(tmp_path, line, ok):
+    """Otherwise the save succeeds and the view stays out of sync."""
+    _seed(tmp_path)
+    kwargs = _repair_kwargs(tmp_path)
+    kwargs["write"] = {"prose.md": f"---\npaired_yaml_hash: {kwargs['audit_entry']['view_hash']}\n"
+                                   f"prose_body_hash: {view_commit.hash_prose_body('body')}\n{line}---\nbody"}
+    if ok:
+        assert view_commit.commit_view(tmp_path, **kwargs)["action"] == "re-pair"
+    else:
+        with pytest.raises(view_commit.CommitRejected, match="version_id"):
+            view_commit.commit_view(tmp_path, **kwargs)
 
 
 def test_a_clear_fsyncs_the_directory_after_removing_artifacts(tmp_path, monkeypatch):

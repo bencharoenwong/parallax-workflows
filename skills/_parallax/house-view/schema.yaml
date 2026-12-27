@@ -253,14 +253,15 @@ tilts:
 #       # Step 4: hash.
 #       return hashlib.sha256(data).hexdigest()
 #
-# Loader (§2 step 3a, added 2026-04-24):
+# `view_status.py` does this check for the loader (§2 step 2):
 #   - Recompute prose_body_hash from the current prose.md file.
 #   - Compare to frontmatter `prose_body_hash`.
 #   - Mismatch → drift. Same failure message as paired_yaml_hash drift.
 #
 # Backward compatibility: views written before 2026-04-24 have no
-# `prose_body_hash` in frontmatter. Loader treats a MISSING field as "legacy
-# view, skip body-hash verification" rather than a drift failure. New saves
+# `prose_body_hash` in frontmatter. A MISSING field is "legacy view, skip
+# body-hash verification" only when upload_timestamp is before that date.
+# On any later view it is a drift failure. New saves
 # MUST include it. Re-running `/parallax-load-house-view --re-pair` on a legacy
 # view computes and injects the field.
 
