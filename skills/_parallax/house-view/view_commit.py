@@ -45,6 +45,7 @@ import json
 import os
 import stat
 import sys
+import tempfile
 from contextlib import suppress
 from pathlib import Path
 from typing import Any, Callable
@@ -59,94 +60,28 @@ if str(_HOUSE_VIEW_DIR) not in sys.path:
 # tests/test_e2e_concurrency.py:423-424 would not reach it and the maker/judge
 # serialization test would time out at :429 instead of failing loudly.
 import audit_chain  # noqa: E402
-from view_status import compute_prose_body_hash, compute_view_hash, hash_prose_body  # noqa: E402,F401
+import view_status  # noqa: E402
+from view_status import (  # noqa: E402,F401
+    ViewYamlError,
+    check_bounded,
+    compute_prose_body_hash,
+    compute_view_hash,
+    hash_prose_body,
+)
+from view_status import YAML_PARSE_ERRORS as _YAML_PARSE_ERRORS  # noqa: E402
+from view_status import load_yaml as _load_yaml  # noqa: E402
 
 WRITABLE = frozenset({"view.yaml", "prose.md", "provenance.yaml"})
-# What yaml.safe_load can raise on hostile or hand-edited text besides
-# YAMLError: an impossible date or a bad !!int/!!float tag (ValueError), a bad
-# !!timestamp (AttributeError/TypeError), very deep nesting (RecursionError).
-_YAML_PARSE_ERRORS = (yaml.YAMLError, ValueError, TypeError, AttributeError, RecursionError,
-                      OverflowError)
 # Cap on a staged draft read through a path ref. A view, prose or provenance
 # file is tens of KB; this only stops a huge file from exhausting memory.
 _MAX_STAGED_BYTES = 16 * 1024 * 1024
-# Cap on parsed nodes visited, counting every alias expansion. A real view is a
-# few thousand nodes; a few hundred bytes of nested aliases can expand to
-# billions, which would hang the hash while the view lock is held.
-_MAX_YAML_NODES = 200_000
-# A real view nests a handful of levels; this keeps every later recursive walk
-# (the hash's _strip_empty, yaml dumps) far from Python's recursion limit.
-_MAX_YAML_DEPTH = 64
-
-
-class _ViewLoader(yaml.SafeLoader):
-    """SafeLoader that refuses YAML merge keys (``<<``).
-
-    PyYAML expands merges inside the parser, before any check of ours can run,
-    and a few hundred bytes of nested merges take seconds per level. Neither
-    ``yaml.safe_dump`` nor any writer here emits a merge key.
-    """
-
-    def flatten_mapping(self, node):  # noqa: D401 - PyYAML hook
-        for key_node, _ in node.value:
-            if key_node.tag == "tag:yaml.org,2002:merge":
-                raise yaml.constructor.ConstructorError(
-                    None, None, "YAML merge keys (<<) are not accepted", key_node.start_mark
-                )
-        return super().flatten_mapping(node)
-
-
-# YAML 1.1 reads a scalar like 1:0:0:...:0 (plain, or tagged !!int/!!float)
-# as a base-60 number, and PyYAML builds it in quadratic time inside the parse,
-# while the view lock is held. No writer here emits base-60 numbers, so they are
-# refused outright before any number is built. Refusing (rather than loading
-# them as strings) also keeps such a value out of view.yaml, where every other
-# reader would still parse it the slow way.
-def _refuse_base_60(constructor_name: str):
-    base = getattr(yaml.SafeLoader, constructor_name)
-
-    def construct(self, node):
-        if isinstance(node.value, str) and ":" in node.value:
-            raise yaml.constructor.ConstructorError(
-                None, None, "base-60 (sexagesimal) numbers are not accepted", node.start_mark
-            )
-        return base(self, node)
-
-    return construct
-
-
-_ViewLoader.add_constructor("tag:yaml.org,2002:int", _refuse_base_60("construct_yaml_int"))
-_ViewLoader.add_constructor("tag:yaml.org,2002:float", _refuse_base_60("construct_yaml_float"))
-
-
-def _load_yaml(text: str) -> Any:
-    return yaml.load(text, Loader=_ViewLoader)  # noqa: S506 - SafeLoader subclass
 
 
 def _check_bounded(obj: Any, label: str) -> None:
-    """Reject a parsed document that is cyclic or expands past the node cap.
-
-    Aliases are legal YAML and ``yaml.safe_dump`` can emit them, so they are
-    not refused outright; what is refused is a self-reference (which would
-    recurse forever in the hash) or an expansion too large to hash.
-    """
-    visited = 0
-    stack: list[tuple[Any, frozenset[int]]] = [(obj, frozenset())]
-    while stack:
-        node, path = stack.pop()
-        visited += 1
-        if visited > _MAX_YAML_NODES:
-            raise CommitRejected(
-                f"{label} expands to more than {_MAX_YAML_NODES} nodes (YAML aliases?)"
-            )
-        if isinstance(node, (dict, list, tuple, set, frozenset)):
-            if id(node) in path:
-                raise CommitRejected(f"{label} refers to itself (a recursive YAML alias)")
-            if len(path) >= _MAX_YAML_DEPTH:
-                raise CommitRejected(f"{label} nests deeper than {_MAX_YAML_DEPTH} levels")
-            inner = path | {id(node)}
-            children = node.values() if isinstance(node, dict) else node
-            stack.extend((child, inner) for child in children)
+    try:
+        check_bounded(obj, label)
+    except ViewYamlError as exc:
+        raise CommitRejected(str(exc)) from exc
 
 
 _AUDIT_FILENAME = "audit.jsonl"
@@ -448,6 +383,25 @@ def _validate_re_pair_against_disk(view_dir: Path, audit_entry: dict[str, Any]) 
         )
 
 
+def _validate_same_prose(view_dir: Path, prose: str, mode: str) -> None:
+    on_disk = _resolve_prose_body_hash(view_dir)
+    if on_disk is not None and compute_prose_body_hash(prose) != on_disk:
+        raise CommitRejected(f"{mode} cannot change the prose; copy the text below the frontmatter as it is")
+
+
+def _validate_extend_against_disk(view_dir: Path, audit_entry: dict[str, Any], prose: str) -> None:
+    """--extend must not approve tilts, excludes or prose that changed since the view was confirmed."""
+    integrity = view_status.check_integrity(view_dir)
+    if integrity != "verified":
+        raise CommitRejected(
+            f"--extend needs a confirmed view that matches its prose; this one reads {integrity!r}. "
+            "If it was never confirmed, load it again. Otherwise review what is on disk, use --re-pair, then extend."
+        )
+    if audit_entry.get("view_hash") != _resolve_view_hash(view_dir):
+        raise CommitRejected("--extend cannot change tilts or excludes; load or edit the view instead")
+    _validate_same_prose(view_dir, prose, "--extend")
+
+
 def _validate_row_matches_bytes(write: dict[str, str], audit_entry: dict[str, Any]) -> None:
     """Assert the row describes the bytes. Without this, a row can disagree
     with the artifacts it witnesses and the chain still verifies green."""
@@ -633,6 +587,10 @@ def commit_view_locked(
             _check_identity(view_dir, expected_identity)
         if audit_entry["action"] == "re-pair":
             _validate_re_pair_against_disk(view_dir, audit_entry)
+            if "prose.md" in write:
+                _validate_same_prose(view_dir, write["prose.md"], "--re-pair")
+        if audit_entry["action"] == "extend" and write:
+            _validate_extend_against_disk(view_dir, audit_entry, write.get("prose.md", ""))
         _validate_row_matches_bytes(write, audit_entry)
     except (ValueError, RecursionError, UnicodeError) as exc:
         # Hashing hostile content can still fail after parsing: an int too long
@@ -872,6 +830,31 @@ def _read_staged_file(staging_dir: Path, filename: str, name: str) -> str:
         raise CommitRejected(f"write[{name!r}] is not valid UTF-8: {exc}") from exc
 
 
+def _validate_readers_accept(write: dict[str, str]) -> None:
+    """Refuse a pair that the status helper would refuse, so a save that reports success also applies.
+
+    An expired or future view is a real state that the user may save. A malformed one is not.
+    """
+    validate_write_remove_keys(write, frozenset())
+    if not {"view.yaml", "prose.md"} <= set(write):
+        raise CommitRejected("this mode writes view.yaml and prose.md together; the plan holds only one of them")
+    _parse_mapping(write["view.yaml"], "view.yaml")
+    with tempfile.TemporaryDirectory() as folder:
+        for name in ("view.yaml", "prose.md"):
+            try:
+                (Path(folder) / name).write_bytes(write[name].encode("utf-8"))
+            except UnicodeEncodeError as exc:
+                raise CommitRejected(f"content for {name!r} is not UTF-8 text: {exc}") from exc
+        status, integrity = view_status.checked_status(Path(folder))
+    if status.state == "malformed" or integrity != "verified":
+        found = status.banner if status.state == "malformed" and integrity == "verified" else {
+            "drift": "view.yaml and prose.md do not match; check paired_yaml_hash, prose_body_hash, version_id and the dates",
+            "unconfirmed": "extraction.uploader_confirmed must be true, a boolean and not text",
+            "legacy": "the prose frontmatter needs prose_body_hash",
+        }.get(integrity, status.banner)
+        raise CommitRejected(f"nothing was written, and any active view is unchanged. The plan reads {integrity!r}: {found}")
+
+
 def build_commit_args(
     mode: str, plan: dict[str, Any], view_dir: Path, *, staging_dir: Any = None
 ) -> dict[str, Any]:
@@ -891,6 +874,8 @@ def build_commit_args(
     staging = resolve_staging_dir(staging_dir, view_dir)
     write = {n: _resolve_content(view_dir, n, r, staging)
              for n, r in (plan.get("write") or {}).items()}
+    if mode == "save" or (mode == "extend" and write):
+        _validate_readers_accept(write)
     audit_entry = dict(plan.get("audit_entry") or {})
     audit_entry["action"] = spec["action"]
     expected = plan.get("expected_identity") or {}

@@ -39,6 +39,7 @@ Run these checks in order. On any failure, behave per "Failure handling" below �
    - `legacy`: apply it, subject to step 3. The view was saved before 2026-04-24, when `prose_body_hash` became required. The `banner` carries the warning, which MUST appear in the rendered output.
    - `drift` or `unconfirmed`: do not apply the view. The helper returns `tilts_apply: false`. Its `state` is `malformed`, or the date state when the dates already block the view. Surface its `banner`. A view saved from 2026-04-24 on without a `prose_body_hash` is drift.
    - `null`: there is no view.
+   - `verified` covers the tilts, the excludes and the prose. The dates, the view name and the confirmation flag are read as they stand in `view.yaml`, so a hand edit to those does not show as drift.
 3. **Check expiry (delegate to `view_status` helper — operator-agnostic):**
    - Use the result of the §1 helper run (Python callers import `view_status.checked_status()`). The helper is the single source of truth for date math; do NOT recompute days-remaining inline. This keeps the banner identical across operator LLMs (Claude / GPT / Gemini).
    - The helper returns one of: `none | malformed | not_yet_effective | expired | critical | warning | active`. It also returns `banner` (the exact string to surface) and `tilts_apply` (whether downstream multipliers should run).

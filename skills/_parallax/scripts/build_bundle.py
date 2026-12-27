@@ -277,6 +277,7 @@ def transform_view_status(text: str) -> str:
         text,
         ("`/parallax-load-house-view --re-pair`",
          "`/parallax-load-house-view --extend`",
+         "`/parallax-load-house-view --clear`",
          "`/parallax-load-house-view --edit`",
          "`/parallax-load-house-view`"),
         "view_status operator command")

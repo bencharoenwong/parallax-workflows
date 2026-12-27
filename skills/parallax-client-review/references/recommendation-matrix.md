@@ -52,6 +52,7 @@ When deciding which holdings to analyze in detail:
 ### Selection Criteria (any of)
 - Weight > 10% of portfolio
 - Any flag, View Misalignment and View Excluded included
+- Prohibited by the client policy
 - In a sector with macro misalignment
 
 ### Constraints

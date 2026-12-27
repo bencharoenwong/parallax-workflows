@@ -30,6 +30,12 @@ def _view_text(version_id, view_id="vw"):
     )
 
 
+# The smallest pair that a save through the command line accepts.
+VIEW_V2 = "metadata:\n  version_id: v2\n  effective_date: '2026-01-01'\n  auto_expire_days: 90\nextraction:\n  uploader_confirmed: true\n"
+PROSE_V2 = (f"---\npaired_yaml_hash: {EMPTY_VIEW_HASH}\nprose_body_hash: {view_commit.hash_prose_body('body')}\n"
+            "version_id: v2\n---\nbody")
+
+
 def _seed(tmp_path, version_id="v1"):
     (tmp_path / "view.yaml").write_text(_view_text(version_id), encoding="utf-8")
     audit_chain.append_entry(tmp_path / AUDIT, {"action": "extraction_attempt", "applied": False})
@@ -307,7 +313,7 @@ def test_two_threads_both_commit_and_the_chain_stays_valid(tmp_path):
                     tmp_path,
                     write={"view.yaml": _view_text("v1")},
                     remove=frozenset(),
-                    audit_entry={"action": "extend", "version_id": "v1", "view_id": "vw",
+                    audit_entry={"action": "save", "version_id": "v1", "view_id": "vw",
                                  "view_hash": view_commit.compute_view_hash({})},
                     expected_identity={"version_id": "v1"})
             else:
@@ -463,15 +469,15 @@ def test_cli_reads_path_refs_from_the_staging_dir(tmp_path):
     staging = tmp_path.parent / "staging"
     staging.mkdir(exist_ok=True)
     src = staging / "view.yaml"
-    src.write_text("metadata:\n  version_id: v2\n", encoding="utf-8")
-    plan = {"write": {"view.yaml": {"path": str(src)}},
+    src.write_text(VIEW_V2, encoding="utf-8")
+    plan = {"write": {"view.yaml": {"path": str(src)}, "prose.md": PROSE_V2},
             "audit_entry": {"action": "save", "version_id": "v2",
                             "view_hash": view_commit.compute_view_hash({})},
             "expected_identity": {"parent_version_id": "v1"}}
     result = _run(plan, "save", tmp_path, staging_dir=staging)
     assert result.returncode == 0, result.stderr
     assert not list(tmp_path.glob("*.tmp.*"))
-    assert (tmp_path / "view.yaml").read_text() == "metadata:\n  version_id: v2\n"
+    assert (tmp_path / "view.yaml").read_text() == VIEW_V2
 
 
 def test_cli_refuses_a_path_ref_inside_the_view_dir(tmp_path):
@@ -588,10 +594,10 @@ def test_inline_refs_need_no_staging_dir(tmp_path):
     """The containment boundary is about filesystem reads; inline content does
     none, so it must keep working with no staging directory declared."""
     _seed(tmp_path)
-    content = "metadata:\n  version_id: v2\n"
+    content = VIEW_V2
     kwargs = view_commit.build_commit_args(
         "save",
-        {"write": {"view.yaml": {"inline": content}},
+        {"write": {"view.yaml": {"inline": content}, "prose.md": {"inline": PROSE_V2}},
          "audit_entry": {"action": "save", "version_id": "v2",
                          "view_hash": view_commit.compute_view_hash({})},
          "expected_identity": {"parent_version_id": "v1"}},
@@ -606,10 +612,12 @@ def test_a_real_file_directly_in_the_staging_dir_is_committed(tmp_path):
     staging = tmp_path.parent / "staging_happy"
     staging.mkdir(exist_ok=True)
     src = staging / "view.yaml"
-    content = "metadata:\n  version_id: v2\n"
+    content = VIEW_V2
     src.write_text(content, encoding="utf-8")
+    plan = _unbounded_plan(src)
+    plan["write"]["prose.md"] = PROSE_V2
     kwargs = view_commit.build_commit_args(
-        "save", _unbounded_plan(src), tmp_path, staging_dir=staging
+        "save", plan, tmp_path, staging_dir=staging
     )
     view_commit.commit_view(tmp_path, **kwargs)
     assert (tmp_path / "view.yaml").read_text() == content
@@ -632,9 +640,10 @@ def test_cli_partial_apply_does_not_exit_2(tmp_path, monkeypatch):
     (tmp_path / "provenance.yaml").write_text("old: 1\n", encoding="utf-8")
     staging = tmp_path.parent / "staging_partial"
     staging.mkdir(exist_ok=True)
-    (staging / "view.yaml").write_text("metadata:\n  version_id: v2\n", encoding="utf-8")
+    (staging / "view.yaml").write_text(VIEW_V2, encoding="utf-8")
     (staging / "provenance.yaml").write_text("a: 1\n", encoding="utf-8")
     plan = {"write": {"view.yaml": {"path": str(staging / "view.yaml")},
+                      "prose.md": PROSE_V2,
                       "provenance.yaml": {"path": str(staging / "provenance.yaml")}},
             "audit_entry": {"action": "save", "version_id": "v2",
                             "view_hash": view_commit.compute_view_hash({})},
@@ -1179,6 +1188,112 @@ def test_prose_that_names_another_version_is_refused(tmp_path):
             tmp_path, write={"view.yaml": "metadata:\n  version_id: v2\n", "prose.md": prose},
             remove=frozenset(), audit_entry=_row(view_hash=view_hash),
             expected_identity={"parent_version_id": "v1"})
+
+
+def _pair(version: str, tilt: int, *, through="2027-01-01", confirmed="true"):
+    body = "body\n"
+    view = (f"metadata:\n  version_id: {version}\n  view_id: vw\n  effective_date: '2026-01-01'\n"
+            f"  valid_through: '{through}'\ntilts:\n  regions:\n    us: {tilt}\n"
+            f"extraction:\n  uploader_confirmed: {confirmed}\n")
+    view_hash = view_commit.compute_view_hash({"tilts": {"regions": {"us": tilt}}})
+    prose = (f"---\npaired_yaml_hash: {view_hash}\nprose_body_hash: {view_commit.hash_prose_body(body)}\n"
+             f"version_id: {version}\n---\n{body}")
+    return {"view.yaml": view, "prose.md": prose}, view_hash
+
+
+def _extend(folder, tilt):
+    write, view_hash = _pair("v2", tilt, through="2027-06-01")
+    args = view_commit.build_commit_args(
+        "extend", {"write": write, "audit_entry": {"version_id": "v2", "view_id": "vw", "view_hash": view_hash},
+                   "expected_identity": {"version_id": "v1"}}, folder)
+    return view_commit.commit_view(folder, **args)
+
+
+def test_extend_moves_the_date_of_an_intact_view(tmp_path):
+    for name, text in _pair("v1", 1)[0].items():
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    assert _extend(tmp_path, 1)["action"] == "extend"
+
+
+@pytest.mark.parametrize("on_disk, extended, message", [(2, 2, "matches its prose"), (1, 2, "cannot change tilts")])
+def test_extend_does_not_approve_changed_tilts(tmp_path, on_disk, extended, message):
+    write = _pair("v1", 1)[0]
+    write["view.yaml"] = _pair("v1", on_disk)[0]["view.yaml"]
+    for name, text in write.items():
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    with pytest.raises(view_commit.CommitRejected, match=message):
+        _extend(tmp_path, extended)
+
+
+@pytest.mark.parametrize("drop, confirmed, message", [
+    ("prose.md", "true", "together"), ("view.yaml", "true", "together"), (None, "'true'", "uploader_confirmed must be true"),
+    (None, "false", "uploader_confirmed must be true")])
+def test_a_plan_must_hold_the_prose_and_the_confirmation(tmp_path, drop, confirmed, message):
+    write, view_hash = _pair("v1", 1, confirmed=confirmed)
+    write.pop(drop, None)
+    with pytest.raises(view_commit.CommitRejected, match=message):
+        view_commit.build_commit_args("save", {"write": write, "audit_entry": {"version_id": "v1", "view_hash": view_hash},
+                                               "expected_identity": {"parent_version_id": None}}, tmp_path)
+
+
+@pytest.mark.parametrize("through", ["open-ended", "30/09/2027", "2027-9-30"])
+def test_a_plan_with_a_date_the_readers_refuse_is_not_saved(tmp_path, through):
+    write, view_hash = _pair("v1", 1, through=through)
+    with pytest.raises(view_commit.CommitRejected, match="valid_through"):
+        view_commit.build_commit_args("save", {"write": write, "audit_entry": {"version_id": "v1", "view_hash": view_hash},
+                                               "expected_identity": {"parent_version_id": None}}, tmp_path)
+
+
+def test_extend_checks_the_disk_whatever_it_writes(tmp_path):
+    """Prose alone, carrying the hash of a changed view, would otherwise approve the change."""
+    write = _pair("v1", 1)[0]
+    write["view.yaml"], view_hash = _pair("v1", 2)[0]["view.yaml"], _pair("v1", 2)[1]
+    for name, text in write.items():
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    with pytest.raises(view_commit.CommitRejected, match="matches its prose"):
+        view_commit.commit_view(tmp_path, write={"prose.md": _pair("v1", 2)[0]["prose.md"]}, remove=frozenset(),
+                                audit_entry={"action": "extend", "version_id": "v1", "view_id": "vw", "view_hash": view_hash},
+                                expected_identity={"version_id": "v1"})
+
+
+def test_re_pair_keeps_the_prose_on_disk(tmp_path):
+    """It approves what the uploader reviewed on disk, not a new text in the plan."""
+    write, view_hash = _pair("v1", 1)
+    for name, text in write.items():
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    new = write["prose.md"].replace(view_commit.hash_prose_body("body\n"), view_commit.hash_prose_body("new\n"))
+    with pytest.raises(view_commit.CommitRejected, match="--re-pair cannot change the prose"):
+        view_commit.commit_view(tmp_path, write={"prose.md": new.removesuffix("body\n") + "new\n"}, remove=frozenset(),
+                                audit_entry={"action": "re-pair", "version_id": "v1", "view_id": "vw", "view_hash": view_hash},
+                                expected_identity={"view_hash": view_hash})
+
+
+def test_a_legacy_view_is_re_paired_before_it_is_extended(tmp_path):
+    write = _pair("v1", 1)[0]
+    write["view.yaml"] = write["view.yaml"].replace("metadata:\n", "metadata:\n  upload_timestamp: '2026-04-01T00:00:00Z'\n")
+    write["prose.md"] = "\n".join(x for x in write["prose.md"].split("\n") if not x.startswith("prose_body_hash"))
+    for name, text in write.items():
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    with pytest.raises(view_commit.CommitRejected, match="legacy"):
+        _extend(tmp_path, 1)
+
+
+def test_a_save_that_writes_nothing_is_refused(tmp_path):
+    with pytest.raises(view_commit.CommitRejected, match="together"):
+        view_commit.build_commit_args("save", {"write": {}, "audit_entry": {"version_id": "v1"},
+                                               "expected_identity": {"parent_version_id": None}}, tmp_path)
+
+
+def test_extend_keeps_the_prose(tmp_path):
+    for name, text in _pair("v1", 1)[0].items():
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    write, view_hash = _pair("v2", 1)
+    write["prose.md"] = write["prose.md"].replace(view_commit.hash_prose_body("body\n"), view_commit.hash_prose_body("new\n"))
+    write["prose.md"] = write["prose.md"].removesuffix("body\n") + "new\n"
+    with pytest.raises(view_commit.CommitRejected, match="cannot change the prose"):
+        view_commit.commit_view(tmp_path, write=write, remove=frozenset(),
+                                audit_entry={"action": "extend", "version_id": "v2", "view_id": "vw", "view_hash": view_hash},
+                                expected_identity={"version_id": "v1"})
 
 
 @pytest.mark.parametrize("line, ok", [("version_id: v1\n", True), ("version_id: v0\n", False), ("", False)])

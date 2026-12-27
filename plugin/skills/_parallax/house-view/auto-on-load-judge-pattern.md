@@ -11,8 +11,8 @@ pattern don't require touching 3 files.
 ## When to fire
 
 Fire ONLY when ALL of:
-1. An active house view exists (`view_status` returns state other than `none`).
-2. View age is at least 30 days (`view_status.banner.days_since_effective >= 30`).
+1. The house view applies (`view_status` returns `tilts_apply: true`).
+2. View age is at least 30 days, counted from the `effective_date` that `view_status` returns.
 3. The consuming skill has not received `--skip-drift-check` flag.
 
 ## How to invoke

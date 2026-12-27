@@ -80,15 +80,144 @@ def _resolve_dir(explicit: Path | None) -> Path:
     return Path(env).expanduser() if env else DEFAULT_DIR
 
 
+# What yaml.safe_load can raise on hostile or hand-edited text besides
+# YAMLError: an impossible date or a bad !!int/!!float tag (ValueError), a bad
+# !!timestamp (AttributeError/TypeError), very deep nesting (RecursionError).
+YAML_PARSE_ERRORS = (yaml.YAMLError, ValueError, TypeError, AttributeError, RecursionError,
+                     OverflowError)
+
+
+class ViewYamlError(ValueError):
+    """A parsed document that is cyclic or too large to walk."""
+
+
+# Cap on parsed nodes visited, counting every alias expansion. A real view is a
+# few thousand nodes; a few hundred bytes of nested aliases can expand to
+# billions, which would hang the hash while the view lock is held.
+_MAX_YAML_NODES = 200_000
+# A real view nests a handful of levels; this keeps every later recursive walk
+# (the hash's _strip_empty, yaml dumps) far from Python's recursion limit.
+_MAX_YAML_DEPTH = 64
+
+
+class _ViewLoader(yaml.SafeLoader):
+    """SafeLoader that refuses YAML merge keys (``<<``) and repeated keys.
+
+    PyYAML expands merges inside the parser, before any check of ours can run,
+    and a few hundred bytes of nested merges take seconds per level. Neither
+    ``yaml.safe_dump`` nor any writer here emits a merge key.
+    """
+
+    def flatten_mapping(self, node):  # noqa: D401 - PyYAML hook
+        seen = set()
+        for key_node, _ in node.value:
+            # PyYAML keeps the last of two equal keys, and a person or a model reads the first.
+            if isinstance(key_node, yaml.ScalarNode):
+                if (key_node.tag, key_node.value) in seen:
+                    raise yaml.constructor.ConstructorError(
+                        None, None, f"the key {key_node.value!r} appears twice", key_node.start_mark
+                    )
+                seen.add((key_node.tag, key_node.value))
+            if key_node.tag == "tag:yaml.org,2002:merge":
+                raise yaml.constructor.ConstructorError(
+                    None, None, "YAML merge keys (<<) are not accepted", key_node.start_mark
+                )
+        return super().flatten_mapping(node)
+
+
+# YAML 1.1 reads a scalar like 1:0:0:...:0 (plain, or tagged !!int/!!float)
+# as a base-60 number, and PyYAML builds it in quadratic time inside the parse,
+# while the view lock is held. No writer here emits base-60 numbers, so they are
+# refused outright before any number is built. Refusing (rather than loading
+# them as strings) also keeps such a value out of view.yaml, where every other
+# reader would still parse it the slow way.
+def _refuse_base_60(constructor_name: str):
+    base = getattr(yaml.SafeLoader, constructor_name)
+
+    def construct(self, node):
+        if isinstance(node.value, str) and ":" in node.value:
+            raise yaml.constructor.ConstructorError(
+                None, None, "base-60 (sexagesimal) numbers are not accepted", node.start_mark
+            )
+        return base(self, node)
+
+    return construct
+
+
+_ViewLoader.add_constructor("tag:yaml.org,2002:int", _refuse_base_60("construct_yaml_int"))
+_ViewLoader.add_constructor("tag:yaml.org,2002:float", _refuse_base_60("construct_yaml_float"))
+
+
+def load_yaml(text: str) -> Any:
+    return yaml.load(text, Loader=_ViewLoader)  # noqa: S506 - SafeLoader subclass
+
+
+def check_bounded(obj: Any, label: str) -> None:
+    """Reject a parsed document that is cyclic or expands past the node cap.
+
+    Aliases are legal YAML and ``yaml.safe_dump`` can emit them, so they are
+    not refused outright; what is refused is a self-reference (which would
+    recurse forever in the hash) or an expansion too large to hash.
+    """
+    visited = 0
+    stack: list[tuple[Any, frozenset[int]]] = [(obj, frozenset())]
+    while stack:
+        node, path = stack.pop()
+        visited += 1
+        if visited > _MAX_YAML_NODES:
+            raise ViewYamlError(
+                f"{label} expands to more than {_MAX_YAML_NODES} nodes (YAML aliases?)"
+            )
+        if isinstance(node, (dict, list, tuple, set, frozenset)):
+            if id(node) in path:
+                raise ViewYamlError(f"{label} refers to itself (a recursive YAML alias)")
+            if len(path) >= _MAX_YAML_DEPTH:
+                raise ViewYamlError(f"{label} nests deeper than {_MAX_YAML_DEPTH} levels")
+            inner = path | {id(node)}
+            children = node.values() if isinstance(node, dict) else node
+            stack.extend((child, inner) for child in children)
+
+
 def _parse_date(s: Any) -> date | None:
     if isinstance(s, date):   # YAML reads an unquoted date as one
-        return s.date() if isinstance(s, datetime) else s
+        return _day(s) if isinstance(s, datetime) else s
     if not isinstance(s, str):
         return None
     try:
         return date.fromisoformat(s)
     except ValueError:
+        pass
+    try:
+        return _day(datetime.fromisoformat(s.replace("Z", "+00:00")))
+    except ValueError:
         return None
+
+
+def _day(moment: datetime) -> date:
+    try:
+        return view_date(moment) if moment.tzinfo else moment.date()
+    except OverflowError:   # the last day Python can hold, already past midnight in Singapore
+        return moment.date()
+
+
+def _banner_text(value: Any) -> str:
+    """The view's own text on one line and capped, because the banner is shown word for word."""
+    return "".join(c if c.isprintable() else " " for c in str(value)[:120]).strip()
+
+
+def _no_view(view_dir: Path) -> bool:
+    """True only when the folder holds no view. A folder that cannot be read, or a broken link, may hold one."""
+    if view_dir.is_symlink() and not view_dir.exists():
+        return False
+    for name in ("view.yaml", "prose.md"):
+        try:
+            (view_dir / name).lstat()
+            return False
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        except OSError:
+            return False
+    return True
 
 
 def compute_status(
@@ -99,7 +228,7 @@ def compute_status(
     view_dir = _resolve_dir(view_dir)
     view_path = view_dir / "view.yaml"
 
-    if not view_path.exists():
+    if _no_view(view_dir):
         return ViewStatus(
             state="none",
             view_name=None,
@@ -112,11 +241,17 @@ def compute_status(
         )
 
     try:
-        with view_path.open() as f:
-            view = yaml.safe_load(f) or {}
+        view = load_yaml(view_path.read_text(encoding="utf-8")) or {}
+        check_bounded(view, "view.yaml")
         meta = view.get("metadata") or {}
+        if not meta:
+            raise ViewYamlError("no metadata")
         view_name = meta.get("view_name")
-    except (OSError, yaml.YAMLError, ValueError, TypeError, AttributeError, RecursionError) as e:
+        view_name = str(view_name) if isinstance(view_name, (str, date)) else None
+    except (OSError, *YAML_PARSE_ERRORS) as e:
+        # Clearing is for a damaged file. One that only cannot be opened may be a good view.
+        fix = ("Check that the file and its folder can be opened." if isinstance(e, OSError) else
+               "Run the house-view operator tooling, which archives it first, then load the view again.")
         return ViewStatus(
             state="malformed",
             view_name=None,
@@ -124,8 +259,8 @@ def compute_status(
             valid_through=None,
             days_remaining=None,
             banner=(
-                f"! House view at {view_path} is unreadable ({type(e).__name__}). "
-                "Run the house-view operator tooling to repair."
+                f"! House view at {view_path} is unreadable ({type(e).__name__}). Tilts NOT applied. "
+                + fix
             ),
             suggestion="Repair or re-load.",
             tilts_apply=False,
@@ -134,7 +269,26 @@ def compute_status(
     effective = _parse_date(meta.get("effective_date"))
     valid_through = _parse_date(meta.get("valid_through"))
     auto_expire_days = meta.get("auto_expire_days")
-    name_disp = view_name or "unnamed"
+    if effective is not None and effective.year > 9000:
+        auto_expire_days = None   # adding days would pass the last date Python can hold
+    name_disp = _banner_text(view_name or "") or "unnamed"
+
+    unread = [field for field, day in (("effective_date", effective), ("valid_through", valid_through))
+              if day is None and meta.get(field) not in (None, "")]
+    if unread:
+        return ViewStatus(
+            state="malformed",
+            view_name=view_name,
+            effective_date=None,
+            valid_through=None,
+            days_remaining=None,
+            banner=(
+                f"! House view '{name_disp}' has a date that cannot be read ({', '.join(unread)}). "
+                "Tilts NOT applied. Run the house-view operator tooling."
+            ),
+            suggestion="Write the date as YYYY-MM-DD.",
+            tilts_apply=False,
+        )
 
     if effective is None and valid_through is None:
         return ViewStatus(
@@ -242,7 +396,7 @@ def compute_status(
         valid_through=expiry.isoformat(),
         days_remaining=days_remaining,
         banner=(
-            f"Active house view: '{name_disp}' — effective {meta.get('effective_date')} "
+            f"Active house view: '{name_disp}' — effective {effective.isoformat() if effective else 'now'} "
             f"through {expiry.isoformat()} ({days_remaining} days remaining)."
         ),
         suggestion=None,
@@ -362,16 +516,17 @@ def _predates_prose_hash(stamp: Any) -> bool:
 def check_integrity(view_dir: Path) -> str:
     """"verified", "legacy", "drift" or "unconfirmed" for the view in `view_dir` (loader.md §2)."""
     try:
-        view = yaml.safe_load((view_dir / "view.yaml").read_text(encoding="utf-8"))
+        view = load_yaml((view_dir / "view.yaml").read_text(encoding="utf-8"))
+        check_bounded(view, "view.yaml")
         prose = (view_dir / "prose.md").read_bytes().decode("utf-8")
-        front = yaml.safe_load(_normalize_newlines(prose).decode("utf-8").split("---\n")[1])
+        front = load_yaml(_normalize_newlines(prose).decode("utf-8").split("---\n")[1])
         meta = view["metadata"]
         paired = (front["paired_yaml_hash"] == compute_view_hash(view)
                   and front.get("version_id") is not None and front["version_id"] == meta.get("version_id"))
         body_hash = front.get("prose_body_hash")
         confirmed = (view.get("extraction") or {}).get("uploader_confirmed") is True
         legacy = body_hash is None and _predates_prose_hash(meta.get("upload_timestamp"))
-    except (OSError, ValueError, yaml.YAMLError, LookupError, TypeError, AttributeError, RecursionError):
+    except (OSError, LookupError, *YAML_PARSE_ERRORS):
         return "drift"
     if not paired or not (legacy or body_hash == compute_prose_body_hash(prose)):
         return "drift"
@@ -380,17 +535,20 @@ def check_integrity(view_dir: Path) -> str:
     return "legacy" if legacy else "verified"
 
 
-def checked_status(view_dir: Path) -> tuple[ViewStatus, str | None]:
+def checked_status(view_dir: Path | None = None) -> tuple[ViewStatus, str | None]:
     """The dated status and the integrity result. A view that fails the check does not apply."""
+    view_dir = _resolve_dir(view_dir)
     status = compute_status(view_dir=view_dir)
     if status.state == "none":
         return status, None
-    # Checked for an expired view too, because attribution reads those. A date that already blocks the view
-    # keeps its own state and banner.
+    # Checked for an expired view too: attribution reads those, and extending one that changed would approve
+    # the change. A date that already blocks the view keeps its state, and the banner says both.
     integrity = check_integrity(view_dir)
     if status.tilts_apply and integrity in _INTEGRITY_BANNERS:
         status = replace(status, state="malformed", banner=_INTEGRITY_BANNERS[integrity],
                          suggestion="Re-confirm the view.", tilts_apply=False)
+    elif status.state in ("expired", "not_yet_effective") and integrity in _INTEGRITY_BANNERS:
+        status = replace(status, banner=f"{status.banner} {_INTEGRITY_BANNERS[integrity]}")
     elif status.tilts_apply and integrity == "legacy":
         status = replace(status, banner=f"{status.banner} {_LEGACY_NOTE}")
     return status, integrity

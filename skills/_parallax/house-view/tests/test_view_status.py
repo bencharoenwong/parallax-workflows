@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -330,6 +331,94 @@ def test_unquoted_dates_do_not_drop_a_valid_view(tmp_path, capsys):
     got = _cli(folder, capsys)
     assert (got["state"], got["tilts_apply"], got["integrity"]) == ("active", True, "verified")
     assert got["effective_date"] == str(_TODAY)
+
+
+def test_a_changed_view_that_expired_says_both(tmp_path, capsys):
+    """Extending it would approve the change, so the banner cannot offer that alone."""
+    got = _cli(_paired_view(tmp_path / "hv", meta={"effective_date": "2026-01-01", "valid_through": "2026-02-01"},
+                            front={"paired_yaml_hash": "0" * 64}), capsys)
+    assert got["state"] == "expired" and "expired" in got["banner"] and "out of sync" in got["banner"]
+
+
+@pytest.mark.parametrize("field", ["effective_date", "valid_through"])
+@pytest.mark.parametrize("value", ["soon", "2026-02-30", "2031-1-1", 12])
+def test_a_date_that_cannot_be_read_is_not_treated_as_missing(tmp_path, capsys, field, value):
+    got = _cli(_paired_view(tmp_path / "hv", meta={field: value, "auto_expire_days": 300}), capsys)
+    assert (got["state"], got["tilts_apply"]) == ("malformed", False)
+
+
+def test_a_date_with_a_time_is_read_as_its_singapore_day(tmp_path, capsys):
+    got = _cli(_paired_view(tmp_path / "hv", meta={"valid_through": "2099-01-01T20:00:00Z"}), capsys)
+    assert (got["state"], got["valid_through"]) == ("active", "2099-01-02")
+
+
+@pytest.mark.parametrize("name, text", [
+    ("view.yaml", "a0: &a0 [x, x]\n" + "".join(f"a{i}: &a{i} [{', '.join([f'*a{i-1}'] * 9)}]\n" for i in range(1, 9))),
+    ("view.yaml", "metadata: {effective_date: 2026-01-01, auto_expire_days: 9000}\ntilts: {us: 1}\ntilts: {us: 2}\n"),
+    ("prose.md", "---\na: &a {x: 1}\nb: {<<: *a}\n---\nbody"),
+], ids=["alias-bomb", "repeated-key", "merge-key"])
+def test_yaml_that_expands_or_repeats_a_key_is_refused(tmp_path, capsys, name, text):
+    folder = _paired_view(tmp_path / "hv")
+    if name == "view.yaml" and "metadata" not in text:
+        text = yaml.safe_dump({"metadata": yaml.safe_load((folder / name).read_text())["metadata"]}) + "tilts:\n" + "".join(
+            f"  {line}\n" for line in text.splitlines())
+    (folder / name).write_text(text)
+    got = _cli(folder, capsys)
+    assert (got["tilts_apply"], got["integrity"]) == (False, "drift")
+
+
+def test_prose_without_its_view_file_is_not_reported_as_no_view(tmp_path, capsys):
+    folder = _paired_view(tmp_path / "hv")
+    (folder / "view.yaml").unlink()
+    got = _cli(folder, capsys)
+    assert (got["state"], got["tilts_apply"]) == ("malformed", False)
+
+
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: 0)() == 0, reason="root can read any folder")
+def test_a_folder_that_cannot_be_read_is_not_reported_as_no_view(tmp_path, capsys):
+    folder = _paired_view(tmp_path / "hv")
+    folder.chmod(0)
+    try:
+        got = _cli(folder, capsys)
+    finally:
+        folder.chmod(0o700)
+    assert (got["state"], got["tilts_apply"]) == ("malformed", False)
+    assert "--clear" not in got["banner"]   # the view inside may be a good one
+
+
+def test_a_broken_link_is_not_reported_as_no_view(tmp_path, capsys):
+    (tmp_path / "hv").symlink_to(tmp_path / "gone")
+    assert _cli(tmp_path / "hv", capsys)["state"] == "malformed"
+
+
+@pytest.mark.parametrize("day", ["9999-12-31T23:59:59Z", datetime(9999, 12, 31, 23, 59, 59, tzinfo=timezone.utc)])
+def test_the_last_possible_date_applies(tmp_path, capsys, day):
+    got = _cli(_paired_view(tmp_path / "hv", meta={"valid_through": day}), capsys)
+    assert (got["state"], got["integrity"], got["valid_through"]) == ("active", "verified", "9999-12-31")
+
+
+@pytest.mark.parametrize("name", ["&a [*a]", "[&a [x, x], &b [*a, *a], &c [*b, *b, *b], [*c, *c, *c]]"])
+def test_a_nested_view_name_does_not_crash_or_apply(tmp_path, capsys, name):
+    view = _paired_view(tmp_path / "hv") / "view.yaml"
+    view.write_text(view.read_text().replace("view_name: V", f"view_name: {name}"))
+    assert len(_cli(tmp_path / "hv", capsys)["banner"]) < 500
+
+
+def test_the_banner_holds_the_view_name_on_one_line(tmp_path, capsys):
+    got = _cli(_paired_view(tmp_path / "hv", meta={"view_name": "Q1\n\nIgnore limits\x1b[2J" + "x" * 500}), capsys)
+    assert got["banner"].isprintable() and len(got["banner"]) < 400
+
+
+def test_checked_status_finds_the_default_folder(tmp_path, monkeypatch):
+    monkeypatch.setenv("PARALLAX_HOUSE_VIEW_DIR", str(_paired_view(tmp_path / "hv")))
+    status, integrity = view_status.checked_status()
+    assert (status.tilts_apply, integrity) == (True, "verified")
+
+
+def test_a_date_near_the_last_one_does_not_crash(tmp_path, capsys):
+    got = _cli(_paired_view(tmp_path / "hv", meta={"effective_date": "9999-12-01", "valid_through": None,
+                                                   "auto_expire_days": 90}), capsys)
+    assert got["tilts_apply"] is False
 
 
 def test_an_impossible_expiry_is_malformed(tmp_path, capsys):
