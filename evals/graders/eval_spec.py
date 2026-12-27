@@ -29,6 +29,10 @@ class EvalSpec:
     # criteria-reuse measurement.
     extra_checks: dict[str, Callable] = field(default_factory=dict)
 
+    # What to compare across repeated runs of the same input: Transcript -> {name: value}.
+    # A value the reader cannot find is left out. None keeps the stress-test-thesis signals.
+    readings: Callable | None = None
+
     @property
     def prefix(self) -> str:
         return self.rollout_prefix or self.name

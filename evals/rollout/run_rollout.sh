@@ -69,12 +69,47 @@ if model:
 #   STRICT_MCP    — non-empty => --strict-mcp-config (ONLY the supplied servers load: reproducible)
 #   ALLOWED_TOOLS — tool allowlist so a non-interactive run never stalls on a permission
 #                   prompt (e.g. "mcp__claude_ai_Parallax__*")
+#   DISALLOWED_TOOLS — tools the run must not use (--disallowedTools)
+#   PLUGIN_DIR       — load the workflows from this plugin folder (--plugin-dir, --add-dir)
+#   SETTING_SOURCES  — settings files to load, e.g. "project" to skip the user's own
 if os.environ.get("MCP_CONFIG"):
     cmd.extend(["--mcp-config", *os.environ["MCP_CONFIG"].split()])
 if os.environ.get("STRICT_MCP"):
     cmd.append("--strict-mcp-config")
 if os.environ.get("ALLOWED_TOOLS"):
     cmd.extend(["--allowedTools", *os.environ["ALLOWED_TOOLS"].split()])
+if os.environ.get("DISALLOWED_TOOLS"):
+    cmd.extend(["--disallowedTools", *os.environ["DISALLOWED_TOOLS"].split()])
+if os.environ.get("PLUGIN_DIR"):
+    cmd.extend(["--plugin-dir", os.environ["PLUGIN_DIR"], "--add-dir", os.environ["PLUGIN_DIR"]])
+if os.environ.get("SETTING_SOURCES"):
+    cmd.extend(["--setting-sources", os.environ["SETTING_SOURCES"]])
+
+proc = None
+pending = None   # a signal that came before the session could be stopped
+
+
+def kill_session():
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)   # its own process group, so a signal to ours misses it
+    except ProcessLookupError:
+        pass
+
+
+def stop(signum, _frame):
+    """Stop the session, then die of the same signal, so that a calling loop stops too."""
+    global pending
+    if proc is None:
+        pending = signum
+        return
+    kill_session()
+    signal.signal(signum, signal.SIG_DFL)
+    os.kill(os.getpid(), signum)
+
+
+for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+    if signal.getsignal(signum) is not signal.SIG_IGN:   # nohup ignores a hangup on purpose
+        signal.signal(signum, stop)
 
 with open(out, "w") as fh:
     proc = subprocess.Popen(
@@ -84,14 +119,13 @@ with open(out, "w") as fh:
         text=True,
         start_new_session=True,
     )
+if pending:
+    stop(pending, None)
 
 try:
     proc.wait(timeout=int(timeout_s))
 except subprocess.TimeoutExpired:
-    try:
-        os.killpg(proc.pid, signal.SIGKILL)
-    except ProcessLookupError:
-        pass
+    kill_session()
     proc.wait()
     try:
         os.unlink(out)

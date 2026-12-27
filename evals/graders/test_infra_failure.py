@@ -7,8 +7,11 @@ exist to prevent. Every case below is asserted through BOTH entry points.
 """
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -191,13 +194,13 @@ def test_tracked_fixtures_are_gradeable():
 
 
 def test_parsed_result_checks_only_fire_with_a_parsed_result():
-    """`api_error_status` / `subtype` live on the result dict, which the
-    raw-only caller cannot see. Omitting the argument must not make the
-    stream-level rules behave differently."""
+    """`subtype` counts only for the caller that passes the parsed result. An
+    `api_error_status` counts for both."""
     raw = _INIT_OK + '\n{"type":"result","subtype":"error_during_execution"}'
     assert detect_raw(raw) is None
     assert detect_raw(raw, {"subtype": "error_during_execution"}) is not None
-    assert detect_raw(raw, {"subtype": "success", "api_error_status": 500}) is not None
+    raw = _INIT_OK + '\n{"type":"result","subtype":"success","api_error_status":529}'
+    assert all(r is not None for r in _both(raw))
 
 
 def test_infra_failure_run_is_never_aggregated():
@@ -205,3 +208,23 @@ def test_infra_failure_run_is_never_aggregated():
     rec = runrecord.from_stream_json(raw, run_id="t")
     assert rec.status == runrecord.STATUS_INFRA_FAILURE
     assert not rec.aggregatable()
+
+
+@pytest.mark.parametrize("is_error, text, dropped", [
+    (True, "API Error: Can't reach the API server (ENOTFOUND)", True),
+    (True, "API Error: The response stopped arriving. The response above may be incomplete.", True),
+    (True, "API Error: Connection refused (ECONNREFUSED)", True),
+    *((True, f"API Error: {text}", True) for text in (
+        "Unable to connect to API", "No internet route", "Request timed out", "Connection closed before the response finished",
+        "Connection lost mid-response", "Server error mid-response", "Your computer went to sleep mid-response",
+        "The response stalled before a response was produced", "The response stream was malformed",
+        "Part of the response never arrived")),
+    (True, "The report ends here. API Error: Connection refused", False),
+    (False, "API Error: Connection refused, quoted in a finished report", False),
+    (True, "API Error: the response exceeded the 32000 output token maximum", False),
+    (True, "## Portfolio Summary", False),
+])
+def test_a_dropped_connection_is_not_a_skill_failure(is_error, text, dropped):
+    result = {"type": "result", "subtype": "success", "is_error": is_error, "result": text}
+    for reason in _both(_INIT_OK + "\n" + json.dumps(result)):
+        assert (reason is not None) == dropped

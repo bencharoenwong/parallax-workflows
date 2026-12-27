@@ -18,6 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "graders"))
 from eval_spec import EvalSpec  # noqa: E402
+from holding_readings import holding_readings  # noqa: E402
 from judge_criteria import CRITERIA  # noqa: E402
 from tier1_structural import Check, _section_text, trade_verb  # noqa: E402
 
@@ -185,4 +186,7 @@ SPEC = EvalSpec(
     ],
     tasks_path="evals/tasks/rebalance/core.jsonl",
     orchestrator_max_lines=250,
+    readings=lambda t: holding_readings(
+        t, SPEC, holdings_section="Holdings Review", flags_section="Health Flags"
+    ),
 )
