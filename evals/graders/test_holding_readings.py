@@ -46,15 +46,13 @@ def _read(flags: str, skill: str = "rebalance") -> dict:
     "| Symbol | Flags |\n|---|---|\n| ZQAC.O | Low Score, Redundancy |\n| ZQFM.TO | Value Trap not checked |",
     "| Holding | Low Score | Value Trap | Redundancy |\n|---|---|---|---|\n| ZQAC.O | 3.2 | Not flagged | Software |",
     "| Holdings | Flag |\n|---|---|\n| ZQAC.O, ZQDS.O | Redundancy |\n| ZQAC.O | Low Score |",
-    "| Flag | Holdings |\n|---|---|\n| Low Score | ZQAC.O |\n| Redundancy | ZQAC.O |\n"
-    "| Macro Misalignment | not checked for Canada: ZQFM.TO |",
     "| Symbol | Flag | Finding |\n|---|---|---|\n| ZQAC.O | Low Score | 3.2 |\n| ZQAC.O | Redundancy | U.S. Software |\n"
     "| ZQFM.TO | Value Trap | not checked: no score |",
     "| Holding | Low Score | Value Trap | Redundancy |\n|---|---|---|---|\n| ZQAC.O | 3.2 | No (6) | Software |\n"
     "| ZQFM.TO | ✗ | — | none |",
     "| Holding | Low Score | Value Trap | Redundancy |\n|---|---|---|---|\n| ZQAC.O | 3.2 | not checked | Software |",
 ], ids=["row-per-flag", "row-per-holding", "column-per-flag", "holdings-per-flag", "unchecked-clause",
-        "not-flagged-cell", "several-holdings-first", "unchecked-holdings",
+        "not-flagged-cell", "several-holdings-first",
         "unchecked-finding", "no-with-a-number", "unchecked-column"])
 def test_flag_table_layouts_read_the_same(flags):
     got = _read(flags)
@@ -98,6 +96,8 @@ def test_a_flag_in_an_unclear_clause_is_not_lost():
     ("| ZQFM.TO | Value Trap could not be fully checked | |", ()),
     ("| ZQFM.TO | Outside your limit | |", ()),
     ("| ZQFM.TO | 0 flags | |", ()),
+    ("| ZQFM.TO | 1 flag | |", ("unclear: 1 flag",)),
+    ("| ZQFM.TO | 2 | |", ("unclear: 2",)),
     ("| ZQFM.TO | Nil | |", ()),
     ("| ZQFM.TO | Low Score: not checked, Value Trap: not checked | |", ()),
     ("| ZQFM.TO | Prohibited by policy | |", ()),
@@ -108,7 +108,10 @@ def test_a_flag_in_an_unclear_clause_is_not_lost():
         "Outlook does not name a sector, Low Score (4.1)", "Low Score (4.1) and Value Trap not checked",
         "Not scored this week, Low Score (4.1)", "Not scored: last score is 7 weeks old, Low Score (4.1)",
         "No health flags, Value Trap", "No flags (Value Trap)", "No flags except Value Trap",
-        "Not Low Score (7.4), Concentration (18%)", "Low Score (3.2) - Value Trap not checked")),
+        "Not Low Score (7.4), Concentration (18%)", "Low Score (3.2) - Value Trap not checked",
+        "Redundancy (Value Trap not flagged)", "Redundancy (Value Trap 8) not flagged",
+        "Value Trap not flagged (Redundancy)", "(Value Trap not flagged) Redundancy",
+        "Value Trap not checked - Redundancy")),
     ("| ZQFM.TO | No flags (Value Trap not checked) | |", ()),
     ("| ZQFM.TO | Redundancy (none other) | |", ("Redundancy",)),
     ("| ZQFM.TO | Redundancy: none other than a shared label | |", ()),
@@ -155,6 +158,12 @@ _BY_FLAG = "| Flag | Holdings | Priority |\n|---|---|---|\n| Low Score | ZQAC.O,
     "| Value Trap | ZQAC.O, ZQFM.TO (ZQGS.L not checked) | Low |",
     "| Value Trap | ZQAC.O, Farrowgate Minerals (trend not checked) | Low |",
     "| Value Trap | ZQAC.O (ZQFM.TO also trips it; ZQGS.L not flagged) | Low |",
+    # A denial beside a holding: the row may still give the flag to it, or to another one.
+    "| Macro Misalignment | Not checked for Canada; applies to ZQAC.O | Low |",
+    "| Value Trap | Not flagged for ZQFM.TO; flagged for ZQAC.O and ZQCE.L | Low |",
+    "| Macro Misalignment | not checked for Canada: ZQFM.TO | Low |",
+    "| Value Trap | Not checked for ZQFM.TO | Low |",
+    "| Value Trap | ZQFM.TO (trend not checked) | Low |",
 )])
 def test_a_flag_that_no_row_gives_to_its_holding_leaves_every_flag_unread(flags):
     got = _read(flags)
@@ -183,13 +192,9 @@ def test_a_note_that_adds_no_flag_keeps_the_table_reading(note):
     assert (got["flags ZQAC.O"], got["flags ZQFM.TO"]) == (("Concentration", "Low Score"), ())
 
 
-def test_a_note_beside_a_flagged_holding_does_not_hide_its_flag():
-    assert _read(_BY_FLAG + "| Value Trap | ZQFM.TO (trend not checked) | Low |")["flags ZQFM.TO"] == ("Value Trap",)
-
-
 def test_a_denial_in_the_basis_column_does_not_hide_a_flag_row():
     got = _read("| Flag | Holdings | Basis |\n|---|---|---|\n| Concentration | ZQAC.O, ZQFM.TO "
-                "| ZQAC.O exceeds 15%; ZQFM.TO does not, but is in the top three |\n| Value Trap | Not checked for ZQFM.TO | |")
+                "| ZQAC.O exceeds 15%; ZQFM.TO does not, but is in the top three |\n| Value Trap | Not checked | |")
     assert got["flags ZQAC.O"] == got["flags ZQFM.TO"] == ("Concentration",)
 
 
@@ -208,8 +213,19 @@ def test_a_flag_under_an_unknown_name_is_reported_and_not_dropped(column):
     assert (got["flags ZQAC.O"], got["flags ZQFM.TO"]) == (("Low Score",), ("unclear: Crowded position",))
 
 
+@pytest.mark.parametrize("flags, holding, want", [
+    ("| Holding | Low Score | Macro Misalignment |\n|---|---|---|\n| ZQAC.O | 3.2 | Technology (does not match the outlook) |",
+     "ZQAC.O", ("Low Score", "unclear: macro misalignment Technology (does not match the outlook)")),
+    ("| Symbol | Flags |\n|---|---|\n| ZQAC.O | Low Score |\n| ZQFM.TO | Sector does not match the outlook |",
+     "ZQFM.TO", ("unclear: Sector does not match the outlook",)),
+])
+def test_a_reason_in_a_flag_column_is_not_read_as_a_denial(flags, holding, want):
+    assert _read(flags)[f"flags {holding}"] == want
+
+
 @pytest.mark.parametrize("rows, want", [
-    (["Low (one flag)"], "low"), (["High, with Low Score"], "high"), (["Low to Medium"], "low to medium"), (["High", "Low"], "high / low"), (["Low", "Low"], "low")])
+    (["Low (one flag)"], "low"), (["High, with Low Score"], "high"), (["Low to Medium"], "low to medium"), (["High", "Low"], "high / low"), (["Low", "Low"], "low"),
+    (["High (3 flags: Low Score, Value Trap, Redundancy)"], "high"), (["Low (Medium on a strict count)"], "low (medium on a strict count)")])
 def test_a_priority_with_two_answers_is_not_read_as_one(rows, want):
     table = "\n".join(f"| {r} | ZQAC.O | x |" for r in rows)
     got = load_spec("client-review").readings(Transcript(
@@ -240,7 +256,8 @@ def test_a_status_with_its_reason_is_read_as_the_published_status(status, want):
     "Not flagged for full-position review", "Flagged for full-position review / Flagged for allocation review",
     "Flagged for allocation review and full-position review", "Flagged for full-position review, allocation review",
     "Flagged for further and allocation review", "No threshold breach, score not checked", "Not outside your limit",
-    "Flagged for review; not fully checked"])
+    "Flagged for review; not fully checked", "No flag (score not checked)", "Flagged for review (or No flag)",
+    "No threshold breach (one check did not run)"])
 def test_a_denied_or_double_status_is_not_read_as_the_status(status):
     got = load_spec("client-review").readings(Transcript(
         f"## Holdings for Review\n\n| Priority | Holding | Status |\n|---|---|---|\n| High | ZQAC.O | {status} |"))

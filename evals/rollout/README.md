@@ -128,11 +128,13 @@ status in `client-review` rests on how that trend is read.
 
 Each problem line starts with one word:
 
-- `WRONG`: at least one run differs from the answer that the data decides.
+- `WRONG`: at least one run differs from the answer that the data decides. A status, priority or flag
+  cell that the grader cannot read with certainty keeps the report's own words, and a flag cell is
+  marked `unclear`. Check such a line by hand, because the report may be right.
 - `UNREAD`: at least one report did not give the reading in a form the grader knows. Every flag
   reading is `UNREAD` when Health Flags states a flag that no table row gives to its holding, or
   states one outside the holding tables without a symbol, as a general note on a cutoff does, or
-  lists holdings beside a flag and denies something in the same cell.
+  names a holding beside a flag and denies something in the same cell.
 - `DIFFERS`: the runs disagree on something the case has no single answer for, such as a status
   that rests on a mixed score trend.
 

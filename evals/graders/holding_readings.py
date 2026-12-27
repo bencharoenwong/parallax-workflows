@@ -20,7 +20,7 @@ _NEGATED = re.compile(
     rf"|\b(?:did|does|do) not\b|\bskipped\b|\bnot? (?:health )?(?:flags?|{_FLAG_NAME.pattern})\b"
     rf"|(?:{_FLAG_NAME.pattern})\W{{1,3}}none\b(?! other\))|\b(?:no (?:other )?holdings?|none of)\b(?=.*(?:{_FLAG_NAME.pattern}))", re.I)
 _LINKING = re.compile(r"\b(?:and|or|could|can|was|were|is|are|has|have|been|checks?)\b|[\s:,*/&]", re.I)
-_FIGURE = re.compile(r"[\d.%≤≥<>=()]")
+_FIGURE = re.compile(r"\([\d.%≤≥<>=]*\)|[\d.%≤≥<>=]")
 _CLAUSE_END = re.compile(r"[;.]\s|\bbut\b")
 # Status words: recommendation-matrix.md "Statuses", then rebalance's SKILL.md, Batch C item 4.
 _STATUSES = ("flagged for full-position review", "flagged for partial-position review", "flagged for allocation review",
@@ -29,8 +29,10 @@ _STATUSES = ("flagged for full-position review", "flagged for partial-position r
              "your house view leans against it", "no flag")
 _REVIEW = re.compile(r"\b(?:full|partial)[ -]position\b|\ballocation\b|\bfurther\b")
 _UNCHECKED = re.compile(r"not checked\b", re.I)
-# What a flag column may hold that is a limit, a note or a count, and not a flag.
-_NOT_A_FLAG = re.compile(r"(?:.*\b)?(?:outside your limit|prohibited|view leans against)\b.*|\d+(?: flags?)?|nil", re.I)
+# What a flag column may hold that is a limit, a note or a count of none, and not a flag.
+_NOT_A_FLAG = re.compile(r"(?:.*\b)?(?:outside your limit|prohibited|view leans against)\b.*|0(?: flags?)?|nil", re.I)
+# "Does not match the outlook" may give the reason for a flag. "Does not apply" denies one.
+_REASON = re.compile(r"\b(?:did|does|do) not\b(?! apply\b)", re.I)
 _FLAG_COLUMN = re.compile(r"\bflags?(?:\(s\)| (?:triggered|tripped|raised))?$")
 _BLANK = re.compile(r"[-\u2013\u2014\u2717\u2718\u274c]?|(?:no|none|n/?a|clear)\b.*", re.I)
 
@@ -61,23 +63,24 @@ def _may_state_a_flag(before: str, negation: str, after: str) -> bool:
     """Whether a clause may state a flag as well as its negation. When in doubt, yes.
 
     "Low Score, Value Trap not checked" may state the first flag, and "Not scored this week, Low Score" the
-    last. "Macro Misalignment: the outlook does not favor Materials" gives a reason for its flag. "Value
-    Trap: not checked", "Low Score (7.4) not flagged" and "Not checked: Low Score, Value Trap" state none.
+    last. "Macro Misalignment: the outlook does not favor Materials" gives a reason for its flag. A denial
+    stays on its own side of a bracket, so "Redundancy (Value Trap not flagged)" may state the first flag.
+    "Value Trap: not checked", "Low Score (7.4) not flagged" and "Not checked: Low Score, Value Trap" state none.
     """
     # Words between a flag and the negation mean the negation may be about something else. So does a
     # figure, unless the flag itself is what is denied.
     _, *rest = _FLAG_NAME.split(re.sub(r"\s*[-\u2013\u2014]\s*$", "", before))
-    between = _LINKING.sub("", " ".join(rest))
+    between = [_LINKING.sub("", part) for part in rest]
     if re.search("flagged|triggered", negation, re.I):
-        between = _FIGURE.sub("", between)
-    if re.fullmatch(r"no (?:health )?flags?", negation, re.I) and any(
+        between = [_FIGURE.sub("", part) for part in between]
+    if (re.fullmatch(r"no (?:health )?flags?", negation, re.I) or _names_a_flag(before)) and any(
             _names_a_flag(part) and not _NEGATED.search(part) for part in re.split(r"[,()]", after)):
-        return True   # "No health flags, View Misalignment"
+        return True   # "No health flags, View Misalignment", "Value Trap not flagged (Redundancy)"
     # Flags after a comma are part of a list when the text before the comma names one too.
     listed, _, last = after.partition(",")
     stated = any(_names_a_flag(part) and not _NEGATED.search(part) for part in last.split(","))
     new = stated and not _names_a_flag(listed) and not re.match(r"no (?!other |holding)", negation, re.I)
-    return _names_a_flag(before.rpartition(",")[0]) or bool(between) or new
+    return _names_a_flag(before.rpartition(",")[0]) or any(between) or new
 
 
 def _named_flags(text: str) -> set[str]:
@@ -112,26 +115,27 @@ def _flags_by_holding(section: str) -> dict[str, set[str]] | None:
     """The flags that the section's tables give each holding.
 
     None when the section states a flag that no table row gives to its holding: that flag would otherwise
-    read as "no flags". A flag stated without a symbol counts as one, because its holding is not known.
+    read as "no flags". A flag stated without a symbol counts as one, because its holding is not known. So
+    does a flag whose row denies something beside its holdings.
     """
     out: dict[str, set[str]] = {}
     for table in _tables(section):
         for row in table:
             key = _holding_column(row)
+            cells = list(row.values())
+            listed = next(filter(_SYMBOL.search, cells[1:]), "")
+            if _named_flags(cells[0]) and cells[0] != row[key] and (
+                    _names_without_a_symbol(row[key]) or _NEGATED.search(listed)):
+                return None   # "ZQAC.O, ZQCE.L (ZQGS.L not checked)": which of them have the flag is not clear
             # "| ZQAC.O | Low Score | not checked: no score |" states no flag. "not checked: Value Trap"
             # in that place is about another check, so the flag beside it stands.
             items = [(k, "") if _named_flags(v) and _UNCHECKED.match(after) and not _names_a_flag(after) else (k, v)
-                     for (k, v), after in zip(row.items(), [*list(row.values())[1:], ""])]
+                     for (k, v), after in zip(row.items(), [*cells[1:], ""])]
             row, cells = dict(items), [v for _, v in items]
             named = _SYMBOL.findall(row.get(key, ""))
             flags = _named_flags(cells[0])
-            if flags and cells[0] != row[key] and _names_without_a_symbol(row[key]):
-                return None
             if flags and (not named or (cells[0] != row[key] and len(named) > 1)):
                 # One flag per row, with several holdings.
-                listed = next((c for c in cells[1:] if _SYMBOL.search(c)), "")
-                if (no := _NEGATED.search(listed)) and _SYMBOL.search(listed[:no.start()]):
-                    return None   # "ZQAC.O, ZQCE.L (ZQGS.L not checked)": which of them have the flag is not clear
                 symbols = _SYMBOL.findall(" ".join(c for c in cells[1:] if not _NEGATED.search(c)))
                 first = next((c for c in cells[1:] if c not in ("", "-", "\u2013", "\u2014", "0")), "")
                 if not symbols and (_BLANK.fullmatch(first) or _NEGATED.search(first)):
@@ -143,14 +147,16 @@ def _flags_by_holding(section: str) -> dict[str, set[str]] | None:
                     if column == key:
                         continue
                     flags |= _named_flags(cell)
-                    if _FLAG_COLUMN.search(column) and not (_BLANK.fullmatch(cell) or _NOT_A_FLAG.fullmatch(cell)
-                                                            or _NEGATED.search(cell) or _names_a_flag(cell)):
-                        flags.add(f"unclear: {cell}")   # a flag under a name this reader does not know
                     negated = _NEGATED.search(cell)
+                    reason = _REASON.search(cell) and not _BLANK.fullmatch(cell)
+                    if _FLAG_COLUMN.search(column) and not (_BLANK.fullmatch(cell) or _NOT_A_FLAG.fullmatch(cell)
+                                                            or (negated and not reason) or _names_a_flag(cell)):
+                        flags.add(f"unclear: {cell}")   # a flag under a name this reader does not know
                     if not _BLANK.fullmatch(cell) and not negated:
                         flags |= _named_flags(column)
-                    elif (negated and _names_a_flag(column) and re.search("checked|scored|run|did not", negated.group(), re.I)
-                          and re.search(r"\d(?!\d* (?:day|week|month))", cell[:negated.start()])):
+                    elif negated and _names_a_flag(column) and (reason or (
+                            re.search("checked|scored|run|did not", negated.group(), re.I)
+                            and re.search(r"\d(?!\d* (?:day|week|month))", cell[:negated.start()]))):
                         flags.add(f"unclear: {column} {cell}")   # "4.1, not scored since" still gives a value
             if flags and not symbols:
                 return None
@@ -194,7 +200,7 @@ def holding_readings(transcript, spec, *, holdings_section: str, flags_section: 
                 symbols.append(symbol)
                 for column in ("priority", "status"):
                     if row.get(column):
-                        value = re.sub(r"\s*\(.*?\)", "", row[column]).lower()
+                        value = row[column].lower()
                         levels = set(re.findall(r"\b(?:high|medium|low)\b", _FLAG_NAME.sub("", value))) if column == "priority" else ()
                         value = levels.pop() if len(levels) == 1 else _status(value) if column == "status" else value
                         name = f"{column} {symbol}"
