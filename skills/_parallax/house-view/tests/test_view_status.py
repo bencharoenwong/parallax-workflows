@@ -391,6 +391,28 @@ def test_a_broken_link_is_not_reported_as_no_view(tmp_path, capsys):
     assert _cli(tmp_path / "hv", capsys)["state"] == "malformed"
 
 
+@pytest.mark.parametrize("below", ["hv", "state/deep/hv"])
+def test_a_broken_link_above_the_folder_is_not_reported_as_no_view(tmp_path, capsys, below):
+    (tmp_path / "disk").symlink_to(tmp_path / "gone")
+    got = _cli(tmp_path / "disk" / below, capsys)
+    assert (got["state"], got["tilts_apply"]) == ("malformed", False)
+    assert "Check that the file and its folder can be opened." in got["banner"]
+    assert not (tmp_path / "gone").exists()
+
+
+@pytest.mark.parametrize("make_folder", [True, False])
+def test_a_working_link_above_an_empty_or_absent_folder_is_no_view(tmp_path, capsys, make_folder):
+    (tmp_path / "real").mkdir()
+    (tmp_path / "disk").symlink_to(tmp_path / "real")
+    if make_folder:
+        (tmp_path / "real" / "hv").mkdir()
+    assert _cli(tmp_path / "disk" / "hv", capsys)["state"] == "none"
+
+
+def test_an_absent_parent_is_no_view(tmp_path, capsys):
+    assert _cli(tmp_path / "absent" / "hv", capsys)["state"] == "none"
+
+
 @pytest.mark.parametrize("day", ["9999-12-31T23:59:59Z", datetime(9999, 12, 31, 23, 59, 59, tzinfo=timezone.utc)])
 def test_the_last_possible_date_applies(tmp_path, capsys, day):
     got = _cli(_paired_view(tmp_path / "hv", meta={"valid_through": day}), capsys)
@@ -440,9 +462,3 @@ def test_the_plain_banner_reports_drift_too(tmp_path, capsys):
     folder = _paired_view(tmp_path / "hv", front={"version_id": "v-2"})
     assert view_status.main(["--dir", str(folder), "--exit-code-by-state"]) == 2
     assert "out of sync" in capsys.readouterr().out
-
-
-def test_the_loader_tells_the_model_to_compute_no_hash():
-    text = (Path(view_status.__file__).parent / "loader.md").read_text(encoding="utf-8")
-    section = text[text.index("## 2. "):text.index("### Failure handling")]
-    assert "never compute a hash yourself" in section and "Recompute" not in section

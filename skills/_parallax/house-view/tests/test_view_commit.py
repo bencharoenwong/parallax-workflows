@@ -295,7 +295,7 @@ def test_append_entry_is_reached_through_the_module_attribute(tmp_path, monkeypa
     monkeypatch.setattr(audit_chain, "append_entry",
                         lambda p, e, **k: seen.setdefault("hit", True) or real(p, e, **k))
     view_commit.commit_view(tmp_path, write={}, remove=frozenset(),
-                            audit_entry={"action": "extend", "version_id": "v1"},
+                            audit_entry={"action": "save", "version_id": "v1"},
                             expected_identity={"version_id": "v1"})
     assert seen.get("hit") is True
 
@@ -319,7 +319,7 @@ def test_two_threads_both_commit_and_the_chain_stays_valid(tmp_path):
             else:
                 view_commit.commit_view(
                     tmp_path, write={}, remove=frozenset(),
-                    audit_entry={"action": "extend", "version_id": "v1", "note": "w1"},
+                    audit_entry={"action": "save", "version_id": "v1", "note": "w1"},
                     expected_identity={"version_id": "v1"})
         except Exception as exc:  # noqa: BLE001
             errors.append(exc)
@@ -442,12 +442,47 @@ def test_mode_spec_uses_the_hyphenated_action():
 
 
 def test_cli_happy_path(tmp_path):
-    _seed(tmp_path)
-    plan = {"write": {}, "audit_entry": {"action": "extend", "version_id": "v1"},
-            "expected_identity": {"version_id": "v1"}}
+    plan = _extend_plan(tmp_path)
     result = _run(plan, "extend", tmp_path)
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["action"] == "extend"
+
+
+@pytest.mark.parametrize("keep, missing", [
+    ((), "missing view.yaml and prose.md"), (None, "missing view.yaml and prose.md"),
+    (("view.yaml",), "missing prose.md"), (("prose.md",), "missing view.yaml")])
+def test_cli_extend_without_both_files_is_refused(tmp_path, keep, missing):
+    plan = _extend_plan(tmp_path)
+    audit_chain.append_entry(tmp_path / AUDIT, {"action": "extraction_attempt", "applied": False})
+    before = {name: (tmp_path / name).read_bytes() for name in ("view.yaml", "prose.md", AUDIT)}
+    if keep is None:
+        del plan["write"]
+    else:
+        plan["write"] = {name: plan["write"][name] for name in keep}
+    result = _run(plan, "extend", tmp_path)
+    assert result.returncode == 2
+    assert missing in result.stderr
+    assert {name: (tmp_path / name).read_bytes() for name in before} == before
+
+
+@pytest.mark.parametrize("keep", [(), ("view.yaml",), ("prose.md",)])
+def test_a_direct_extend_without_both_files_is_refused(tmp_path, keep):
+    plan = _extend_plan(tmp_path)
+    with pytest.raises(view_commit.CommitRejected, match="together"):
+        view_commit.commit_view(tmp_path, write={name: plan["write"][name] for name in keep}, remove=frozenset(),
+                                audit_entry={"action": "extend", **plan["audit_entry"]},
+                                expected_identity=plan["expected_identity"])
+    assert not (tmp_path / AUDIT).exists()
+
+
+def test_an_extend_that_writes_nothing_still_checks_the_disk(tmp_path):
+    plan = _extend_plan(tmp_path)
+    (tmp_path / "view.yaml").write_text(_pair("v1", 2)[0]["view.yaml"], encoding="utf-8")
+    with pytest.raises(view_commit.CommitRejected, match="matches its prose"):
+        view_commit.commit_view(tmp_path, write={}, remove=frozenset(),
+                                audit_entry={"action": "extend", **plan["audit_entry"]},
+                                expected_identity=plan["expected_identity"])
+    assert not (tmp_path / AUDIT).exists()
 
 
 def test_cli_rejected_key_exits_2_and_writes_nothing(tmp_path):
@@ -685,7 +720,7 @@ def test_cli_empty_env_var_falls_back_to_default_dir_not_cwd(tmp_path, monkeypat
     fake_home = tmp_path / "home"
     default_dir = fake_home / ".parallax" / "active-house-view"
     default_dir.mkdir(parents=True)
-    _seed(default_dir)
+    plan = _extend_plan(default_dir)
     cwd_dir = tmp_path / "cwd"
     cwd_dir.mkdir()
 
@@ -693,8 +728,6 @@ def test_cli_empty_env_var_falls_back_to_default_dir_not_cwd(tmp_path, monkeypat
     monkeypatch.setattr(view_commit.Path, "home", classmethod(lambda cls: fake_home))
     monkeypatch.chdir(cwd_dir)
 
-    plan = {"write": {}, "audit_entry": {"action": "extend", "version_id": "v1"},
-            "expected_identity": {"version_id": "v1"}}
     monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(plan)))
 
     assert view_commit.main(["--mode", "extend"]) == 0
@@ -1201,12 +1234,21 @@ def _pair(version: str, tilt: int, *, through="2027-01-01", confirmed="true"):
     return {"view.yaml": view, "prose.md": prose}, view_hash
 
 
-def _extend(folder, tilt):
+def _plan_to_v2(tilt):
     write, view_hash = _pair("v2", tilt, through="2027-06-01")
-    args = view_commit.build_commit_args(
-        "extend", {"write": write, "audit_entry": {"version_id": "v2", "view_id": "vw", "view_hash": view_hash},
-                   "expected_identity": {"version_id": "v1"}}, folder)
-    return view_commit.commit_view(folder, **args)
+    return {"write": write, "audit_entry": {"version_id": "v2", "view_id": "vw", "view_hash": view_hash},
+            "expected_identity": {"version_id": "v1"}}
+
+
+def _extend_plan(folder):
+    """Put a confirmed v1 view in the folder and return a plan that extends it."""
+    for name, text in _pair("v1", 1)[0].items():
+        (folder / name).write_text(text, encoding="utf-8")
+    return _plan_to_v2(1)
+
+
+def _extend(folder, tilt):
+    return view_commit.commit_view(folder, **view_commit.build_commit_args("extend", _plan_to_v2(tilt), folder))
 
 
 def test_extend_moves_the_date_of_an_intact_view(tmp_path):

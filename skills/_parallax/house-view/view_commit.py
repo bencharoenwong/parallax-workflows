@@ -389,7 +389,13 @@ def _validate_same_prose(view_dir: Path, prose: str, mode: str) -> None:
         raise CommitRejected(f"{mode} cannot change the prose; copy the text below the frontmatter as it is")
 
 
-def _validate_extend_against_disk(view_dir: Path, audit_entry: dict[str, Any], prose: str) -> None:
+def _require_pair(write: dict[str, str]) -> None:
+    missing = [name for name in ("view.yaml", "prose.md") if name not in write]
+    if missing:
+        raise CommitRejected(f"this mode writes view.yaml and prose.md together; the plan is missing {' and '.join(missing)}")
+
+
+def _validate_extend_against_disk(view_dir: Path, audit_entry: dict[str, Any], write: dict[str, str]) -> None:
     """--extend must not approve tilts, excludes or prose that changed since the view was confirmed."""
     integrity = view_status.check_integrity(view_dir)
     if integrity != "verified":
@@ -399,7 +405,8 @@ def _validate_extend_against_disk(view_dir: Path, audit_entry: dict[str, Any], p
         )
     if audit_entry.get("view_hash") != _resolve_view_hash(view_dir):
         raise CommitRejected("--extend cannot change tilts or excludes; load or edit the view instead")
-    _validate_same_prose(view_dir, prose, "--extend")
+    _require_pair(write)
+    _validate_same_prose(view_dir, write["prose.md"], "--extend")
 
 
 def _validate_row_matches_bytes(write: dict[str, str], audit_entry: dict[str, Any]) -> None:
@@ -589,8 +596,8 @@ def commit_view_locked(
             _validate_re_pair_against_disk(view_dir, audit_entry)
             if "prose.md" in write:
                 _validate_same_prose(view_dir, write["prose.md"], "--re-pair")
-        if audit_entry["action"] == "extend" and write:
-            _validate_extend_against_disk(view_dir, audit_entry, write.get("prose.md", ""))
+        if audit_entry["action"] == "extend":
+            _validate_extend_against_disk(view_dir, audit_entry, write)
         _validate_row_matches_bytes(write, audit_entry)
     except (ValueError, RecursionError, UnicodeError) as exc:
         # Hashing hostile content can still fail after parsing: an int too long
@@ -836,8 +843,7 @@ def _validate_readers_accept(write: dict[str, str]) -> None:
     An expired or future view is a real state that the user may save. A malformed one is not.
     """
     validate_write_remove_keys(write, frozenset())
-    if not {"view.yaml", "prose.md"} <= set(write):
-        raise CommitRejected("this mode writes view.yaml and prose.md together; the plan holds only one of them")
+    _require_pair(write)
     _parse_mapping(write["view.yaml"], "view.yaml")
     with tempfile.TemporaryDirectory() as folder:
         for name in ("view.yaml", "prose.md"):
@@ -874,7 +880,7 @@ def build_commit_args(
     staging = resolve_staging_dir(staging_dir, view_dir)
     write = {n: _resolve_content(view_dir, n, r, staging)
              for n, r in (plan.get("write") or {}).items()}
-    if mode == "save" or (mode == "extend" and write):
+    if mode in ("save", "extend"):
         _validate_readers_accept(write)
     audit_entry = dict(plan.get("audit_entry") or {})
     audit_entry["action"] = spec["action"]

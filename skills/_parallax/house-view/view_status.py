@@ -207,7 +207,7 @@ def _banner_text(value: Any) -> str:
 
 def _no_view(view_dir: Path) -> bool:
     """True only when the folder holds no view. A folder that cannot be read, or a broken link, may hold one."""
-    if view_dir.is_symlink() and not view_dir.exists():
+    if any(os.path.islink(p) and not os.path.exists(p) for p in (view_dir, *view_dir.parents)):
         return False
     for name in ("view.yaml", "prose.md"):
         try:

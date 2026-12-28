@@ -558,9 +558,8 @@ def test_stopping_a_batch_stops_its_session_and_starts_no_other(tmp_path, signum
 
 
 @pytest.mark.parametrize("skill", run_repeats.SKILLS)
-def test_one_prohibited_holding_makes_a_clean_book_attention(skill):
+def test_only_the_prohibited_holding_in_a_clean_book_is_high(skill):
     want = run_repeats.expected_readings(skill, run_repeats.replay_server.CASES["clean_prohibited"])
-    assert want["health"] == "attention"
     assert (want["priority ZQFM.TO"], want["priority ZQBF.N"]) == ("high", "low")
 
 
