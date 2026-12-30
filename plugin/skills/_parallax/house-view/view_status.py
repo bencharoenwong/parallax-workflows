@@ -497,6 +497,8 @@ def compute_prose_body_hash(prose_text: str) -> str:
 PROSE_HASH_REQUIRED_FROM = datetime(2026, 4, 24, tzinfo=timezone.utc)
 _LEGACY_NOTE = ("Legacy view: prose body integrity not verified. "
                 "Re-pair via the house-view operator tooling to enable.")
+PROSE_UNREADABLE = ("House view prose.md is missing or cannot be read. Restore the file, or load the view again via "
+                    "the house-view operator tooling.")
 _INTEGRITY_BANNERS = {
     "drift": ("House view prose and structure are out of sync — re-confirm via "
               "the house-view operator tooling. Running without view."),
@@ -511,6 +513,14 @@ def _predates_prose_hash(stamp: Any) -> bool:
     except ValueError:
         return False
     return (moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)) < PROSE_HASH_REQUIRED_FROM
+
+
+def prose_is_readable(view_dir: Path) -> bool:
+    try:
+        (view_dir / "prose.md").read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+    return True
 
 
 def check_integrity(view_dir: Path) -> str:
@@ -544,11 +554,14 @@ def checked_status(view_dir: Path | None = None) -> tuple[ViewStatus, str | None
     # Checked for an expired view too: attribution reads those, and extending one that changed would approve
     # the change. A date that already blocks the view keeps its state, and the banner says both.
     integrity = check_integrity(view_dir)
-    if status.tilts_apply and integrity in _INTEGRITY_BANNERS:
-        status = replace(status, state="malformed", banner=_INTEGRITY_BANNERS[integrity],
+    problem = _INTEGRITY_BANNERS.get(integrity)
+    if integrity == "drift" and not prose_is_readable(view_dir):
+        problem = f"{PROSE_UNREADABLE} Running without view."
+    if status.tilts_apply and problem:
+        status = replace(status, state="malformed", banner=problem,
                          suggestion="Re-confirm the view.", tilts_apply=False)
-    elif status.state in ("expired", "not_yet_effective") and integrity in _INTEGRITY_BANNERS:
-        status = replace(status, banner=f"{status.banner} {_INTEGRITY_BANNERS[integrity]}")
+    elif status.state in ("expired", "not_yet_effective") and problem:
+        status = replace(status, banner=f"{status.banner} {problem}")
     elif status.tilts_apply and integrity == "legacy":
         status = replace(status, banner=f"{status.banner} {_LEGACY_NOTE}")
     return status, integrity

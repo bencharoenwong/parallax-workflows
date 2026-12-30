@@ -59,6 +59,7 @@ Run these checks in order. On any failure, behave per "Failure handling" below �
 | Helper returns `state: none` | No active view. Run skill normally with standard disclaimer. |
 | Helper did not run | Say "House view not checked" per §1. Never report or imply that there is no view. |
 | Hash mismatch (drift) | DO NOT apply tilts. Emit: "House view prose and structure are out of sync — re-confirm via `/parallax-load-house-view --re-pair`. Running without view." |
+| `prose.md` missing or unreadable (also `drift`) | DO NOT apply tilts. Emit: "House view prose.md is missing or cannot be read. Restore the file, or load the view again via `/parallax-load-house-view`. Running without view." |
 | `uploader_confirmed = false` | DO NOT apply tilts. Emit: "House view extraction was never confirmed by uploader. Run `/parallax-load-house-view` to confirm." |
 | Expired | DO NOT apply tilts. Emit: "Active house view '[view_name]' expired [N] days ago. Falling back to neutral. Update via `/parallax-load-house-view --extend`." |
 | Not yet effective | DO NOT apply tilts. Emit: "House view '[view_name]' becomes effective on [date]. Running without view until then." |

@@ -293,6 +293,17 @@ def test_an_unreadable_prose_file_is_drift(tmp_path, capsys, damage):
     assert (got["tilts_apply"], got["integrity"]) == (False, "drift")
 
 
+@pytest.mark.parametrize("damage", [lambda p: p.unlink(), lambda p: p.write_bytes(b"\xff\xfe")], ids=["missing", "bad-bytes"])
+@pytest.mark.parametrize("dates, state", [
+    ({}, "malformed"), ({"effective_date": "2026-01-01", "valid_through": "2026-02-01"}, "expired"),
+    ({"effective_date": str(_TODAY + timedelta(days=5))}, "not_yet_effective")])
+def test_a_view_without_readable_prose_says_to_restore_or_load_it(tmp_path, capsys, damage, dates, state):
+    damage(_paired_view(tmp_path / "hv", meta=dates) / "prose.md")
+    got = _cli(tmp_path / "hv", capsys)
+    assert (got["state"], got["tilts_apply"], got["integrity"]) == (state, False, "drift")
+    assert "Restore the file, or load the view again" in got["banner"] and "--re-pair" not in got["banner"]
+
+
 @pytest.mark.parametrize("confirmed", [False, None, "true"])
 def test_an_unconfirmed_view_is_not_applied(tmp_path, capsys, confirmed):
     got = _cli(_paired_view(tmp_path / "hv", confirmed=confirmed), capsys)

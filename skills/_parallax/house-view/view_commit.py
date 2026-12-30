@@ -232,7 +232,9 @@ def _resolve_prose_body_hash(view_dir: Path) -> str | None:
     try:
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
-        raise CommitRejected(f"the active {path} cannot be read ({exc}); nothing was written") from exc
+        raise CommitRejected(
+            f"the active {path} cannot be read ({exc}); nothing was written. {view_status.PROSE_UNREADABLE}"
+        ) from exc
     return compute_prose_body_hash(text)
 
 
@@ -381,11 +383,16 @@ def _validate_re_pair_against_disk(view_dir: Path, audit_entry: dict[str, Any]) 
             f"re-pair row version_id {audit_entry.get('version_id')!r} != "
             f"on-disk view.yaml {on_disk_version!r}"
         )
+    _require_prose_on_disk(view_dir)
+
+
+def _require_prose_on_disk(view_dir: Path) -> None:
+    if not view_status.prose_is_readable(view_dir):
+        raise CommitRejected(f"nothing was written. {view_status.PROSE_UNREADABLE}")
 
 
 def _validate_same_prose(view_dir: Path, prose: str, mode: str) -> None:
-    on_disk = _resolve_prose_body_hash(view_dir)
-    if on_disk is not None and compute_prose_body_hash(prose) != on_disk:
+    if compute_prose_body_hash(prose) != _resolve_prose_body_hash(view_dir):
         raise CommitRejected(f"{mode} cannot change the prose; copy the text below the frontmatter as it is")
 
 
@@ -397,6 +404,7 @@ def _require_pair(write: dict[str, str]) -> None:
 
 def _validate_extend_against_disk(view_dir: Path, audit_entry: dict[str, Any], write: dict[str, str]) -> None:
     """--extend must not approve tilts, excludes or prose that changed since the view was confirmed."""
+    _require_prose_on_disk(view_dir)
     integrity = view_status.check_integrity(view_dir)
     if integrity != "verified":
         raise CommitRejected(
@@ -840,7 +848,7 @@ def _read_staged_file(staging_dir: Path, filename: str, name: str) -> str:
 def _validate_readers_accept(write: dict[str, str]) -> None:
     """Refuse a pair that the status helper would refuse, so a save that reports success also applies.
 
-    An expired or future view is a real state that the user may save. A malformed one is not.
+    A view that starts in the future may be saved. A malformed one, or one that has already ended, may not.
     """
     validate_write_remove_keys(write, frozenset())
     _require_pair(write)
@@ -859,6 +867,11 @@ def _validate_readers_accept(write: dict[str, str]) -> None:
             "legacy": "the prose frontmatter needs prose_body_hash",
         }.get(integrity, status.banner)
         raise CommitRejected(f"nothing was written, and any active view is unchanged. The plan reads {integrity!r}: {found}")
+    if status.days_remaining is not None and status.days_remaining < 0:
+        raise CommitRejected(
+            f"nothing was written, and any active view is unchanged. The view in the plan already ended on "
+            f"{status.valid_through}; its last day must be today or later, on the Singapore calendar"
+        )
 
 
 def build_commit_args(
