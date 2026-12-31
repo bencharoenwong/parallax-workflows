@@ -184,9 +184,9 @@ even if output contains only counts or pass/fail status.
 Trusted PR scans cover title, body, branch name, commits and the full head tree.
 Push runs cover `main`. Issue and comment runs require the text's own author to
 pass the same non-bot association rule. A comment run scans only that comment,
-never the issue or PR text it belongs to. These associations imply push access
-for this personal-account repository. Revisit trust checks before moving to an
-organization, where read and triage roles differ.
+never the issue or PR text it belongs to. This repository belongs to an
+organization, where read and triage roles do not grant push access. These
+associations alone therefore do not prove push access.
 
 CI excludes review text, review comments, release text, other branch pushes and
 tag pushes. Local hooks cover Git pushes; review other public text separately.
