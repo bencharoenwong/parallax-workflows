@@ -1291,6 +1291,16 @@ def test_a_view_that_already_ended_is_not_committed(tmp_path, monkeypatch, capsy
     assert _contents(tmp_path) == before
 
 
+@pytest.mark.parametrize("mode", ["save", "extend"])
+def test_a_view_that_ends_before_it_starts_is_not_committed(tmp_path, monkeypatch, capsys, mode):
+    plan = _extend_plan(tmp_path, start="2031-06-01", through="2031-05-31")
+    audit_chain.append_entry(tmp_path / AUDIT, {"action": "extraction_attempt", "applied": False})
+    before = _contents(tmp_path)
+    assert _main_on_the_fixed_day(plan, mode, tmp_path, monkeypatch) == 2
+    assert "ends on 2031-05-31, before it starts on 2031-06-01" in capsys.readouterr().err
+    assert _contents(tmp_path) == before
+
+
 def test_a_view_whose_day_count_ran_out_is_not_saved(tmp_path, monkeypatch, capsys):
     plan = _extend_plan(tmp_path, start="2031-02-01", through="2031-03-04")
     plan["write"]["view.yaml"] = plan["write"]["view.yaml"].replace("valid_through: '2031-03-04'", "auto_expire_days: 31")
@@ -1300,7 +1310,8 @@ def test_a_view_whose_day_count_ran_out_is_not_saved(tmp_path, monkeypatch, caps
 
 @pytest.mark.parametrize("mode", ["save", "extend"])
 @pytest.mark.parametrize("start, through, state, applies", [
-    ("2031-01-01", "2031-03-05", "critical", True), ("2031-03-06", "2031-06-30", "not_yet_effective", False)])
+    ("2031-01-01", "2031-03-05", "critical", True), ("2031-03-06", "2031-06-30", "not_yet_effective", False),
+    ("2031-06-01", "2031-06-01", "not_yet_effective", False)])
 def test_a_last_day_of_today_and_a_future_start_are_committed(tmp_path, monkeypatch, mode, start, through, state, applies):
     plan = _extend_plan(tmp_path, start=start, through=through)
     assert _main_on_the_fixed_day(plan, mode, tmp_path, monkeypatch) == 0

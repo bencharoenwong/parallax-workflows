@@ -848,7 +848,8 @@ def _read_staged_file(staging_dir: Path, filename: str, name: str) -> str:
 def _validate_readers_accept(write: dict[str, str]) -> None:
     """Refuse a pair that the status helper would refuse, so a save that reports success also applies.
 
-    A view that starts in the future may be saved. A malformed one, or one that has already ended, may not.
+    A view that starts in the future may be saved. A malformed one, one that has already ended, or one that ends
+    before it starts may not.
     """
     validate_write_remove_keys(write, frozenset())
     _require_pair(write)
@@ -871,6 +872,12 @@ def _validate_readers_accept(write: dict[str, str]) -> None:
         raise CommitRejected(
             f"nothing was written, and any active view is unchanged. The view in the plan already ended on "
             f"{status.valid_through}; its last day must be today or later, on the Singapore calendar"
+        )
+    start = view_status._parse_date(status.effective_date)
+    if start is not None and status.valid_through < start.isoformat():
+        raise CommitRejected(
+            f"nothing was written, and any active view is unchanged. The view in the plan ends on "
+            f"{status.valid_through}, before it starts on {start.isoformat()}, so it would never apply"
         )
 
 
