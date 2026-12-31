@@ -28,7 +28,7 @@ import build_bundle as bb
 import distribution_docs
 
 ROOT = bb.REPO_ROOT
-REPOSITORY = "https://github.com/bencharoenwong/parallax-workflows"
+REPOSITORY = "https://github.com/parallax-intelligence/parallax-workflows"
 VERSION_RE = re.compile(r"20\d{2}\.[1-9]\d?\.[1-9]\d?")
 
 

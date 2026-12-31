@@ -1,6 +1,6 @@
 # Parallax Workflows
 
-[![Offline checks](https://github.com/bencharoenwong/parallax-workflows/actions/workflows/evals.yml/badge.svg?branch=main)](https://github.com/bencharoenwong/parallax-workflows/actions/workflows/evals.yml)
+[![Offline checks](https://github.com/parallax-intelligence/parallax-workflows/actions/workflows/evals.yml/badge.svg?branch=main)](https://github.com/parallax-intelligence/parallax-workflows/actions/workflows/evals.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 Equity research workflows for [Parallax](https://parallax.chicago.global), available through Claude plugins and standalone skill packages.
@@ -19,7 +19,7 @@ Equity research workflows for [Parallax](https://parallax.chicago.global), avail
 ## Get started
 
 1. In Claude web or the desktop app, open **Customize → Plugins → Add → Add marketplace**.
-2. Enter `bencharoenwong/parallax-workflows` and add **Parallax**.
+2. Enter `parallax-intelligence/parallax-workflows` and add **Parallax**.
 3. Open **Parallax → Connectors**. Add or connect Parallax, then sign in with your Parallax account. Your organization may require an Owner to add the connector first.
 4. Start a new conversation: **Hi Parallax, I'm new here.** Choose your role and provide a ticker or holdings.
 
@@ -65,7 +65,7 @@ These workflows require an active Parallax subscription from [Parallax Intellige
 Inside Claude Code:
 
 ```text
-/plugin marketplace add bencharoenwong/parallax-workflows
+/plugin marketplace add parallax-intelligence/parallax-workflows
 /plugin install parallax@parallax-workflows
 ```
 
@@ -84,14 +84,14 @@ For an account installation, open the plugin in Customize → Plugins and check 
 
 ### Individual skill upload fallback
 
-Use this path if your account cannot add a marketplace. When release assets are available, download the `.skill` files from [GitHub Releases](https://github.com/bencharoenwong/parallax-workflows/releases). The collection ZIP contains individual packages: unzip it first, then upload the desired skills under **Customize → Skills**. The manifest-generated table below shows which workflows support skill upload. Held translators and private-beta workflows are excluded.
+Use this path if your account cannot add a marketplace. When release assets are available, download the `.skill` files from [GitHub Releases](https://github.com/parallax-intelligence/parallax-workflows/releases). The collection ZIP contains individual packages: unzip it first, then upload the desired skills under **Customize → Skills**. The manifest-generated table below shows which workflows support skill upload. Held translators and private-beta workflows are excluded.
 
 Connect `https://mcp.chicago.global/api/mcp` under **Customize → Connectors**, then sign in. Installing a skill alone does not connect the data service.
 
 Until a release is published, GitHub Releases may have no downloadable packages. To build the upload packages from a clone instead:
 
 ```bash
-git clone https://github.com/bencharoenwong/parallax-workflows.git "$HOME/parallax-workflows"
+git clone https://github.com/parallax-intelligence/parallax-workflows.git "$HOME/parallax-workflows"
 python3 "$HOME/parallax-workflows/skills/_parallax/scripts/build_bundle.py" web
 ```
 
@@ -104,7 +104,7 @@ Other agents can use this repository directly: read [AGENTS.md](AGENTS.md), then
 For a full Claude Code development installation:
 
 ```bash
-git clone https://github.com/bencharoenwong/parallax-workflows.git "$HOME/parallax-workflows"
+git clone https://github.com/parallax-intelligence/parallax-workflows.git "$HOME/parallax-workflows"
 bash "$HOME/parallax-workflows/install.sh"
 ```
 

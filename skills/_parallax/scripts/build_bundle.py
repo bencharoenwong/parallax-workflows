@@ -576,7 +576,7 @@ _HANDOFF = {
 }
 
 
-README_FORK_URL = ("https://github.com/bencharoenwong/parallax-workflows"
+README_FORK_URL = ("https://github.com/parallax-intelligence/parallax-workflows"
                    "#forking-and-customizing")
 
 _UPLOAD_EVERYWHERE_NOTE = (
@@ -1505,7 +1505,7 @@ def build_plugin() -> None:
             "version": PLUGIN_VERSION,
             "author": {"name": "Parallax Intelligence, Inc.", "url": "https://chicago.global"},
             "homepage": "https://parallax.chicago.global",
-            "repository": "https://github.com/bencharoenwong/parallax-workflows",
+            "repository": "https://github.com/parallax-intelligence/parallax-workflows",
             "license": "MIT",
         }, indent=2) + "\n", encoding="utf-8")
 
