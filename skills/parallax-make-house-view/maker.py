@@ -68,8 +68,6 @@ logger = logging.getLogger(__name__)
 SKILL_VERSION = "parallax-make-house-view@1.0.0"
 SKILL_NAME = "parallax-make-house-view"
 
-DEFAULT_VIEW_DIR = Path("~/.parallax/active-house-view").expanduser()
-
 # Default components fanned out per market (MCP_FIELD_INVENTORY.md §5.3).
 # `fixed_income` is deferred: no v0 formula consumes it (the rates leg of
 # `econometrics_phase` is unbuilt). Re-add it in the same change that lands a
@@ -130,7 +128,8 @@ class MakerOptions:
     basis_hint: str | None = None
     market_filter: list[str] | None = None  # e.g. ["us", "japan"]
     status_only: bool = False
-    view_dir: Path = DEFAULT_VIEW_DIR
+    # The folder every reader resolves: $PARALLAX_HOUSE_VIEW_DIR, else the default.
+    view_dir: Path = field(default_factory=lambda: view_status._resolve_dir(None))
     components: tuple[str, ...] = DEFAULT_COMPONENTS
     concurrency: int = DEFAULT_CONCURRENCY
     market_timeout_s: int = DEFAULT_MARKET_TIMEOUT_S
@@ -1190,7 +1189,7 @@ def _resolve_or_new_view_id(view_dir: Path) -> str:
 
 def render_status(view_dir: Path | None = None) -> str:
     """Render `--status` output — last-generated view metadata."""
-    view_dir = view_dir or DEFAULT_VIEW_DIR
+    view_dir = view_status._resolve_dir(view_dir)
     try:
         v = _read_active_view(view_dir)
     except view_commit.CommitRejected as exc:
@@ -1206,7 +1205,7 @@ def render_status(view_dir: Path | None = None) -> str:
         skill = "unknown"
     is_synth = skill.startswith("parallax-make-house-view")
 
-    status_helper = view_status.compute_status(view_dir=view_dir)
+    status_helper, _ = view_status.checked_status(view_dir)
 
     lines = [
         status_helper.banner,

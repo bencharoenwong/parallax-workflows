@@ -6,7 +6,7 @@ exercises the five non-countdown branches (none / malformed /
 not_yet_effective / expired / active) but explicitly skips the day-boundary
 assertions for ``critical`` and ``warning``.
 
-Consumer skills (e.g., loader.md §2 step 6, auto-on-load-judge-pattern.md)
+Consumer skills (e.g., loader.md §2 step 3, auto-on-load-judge-pattern.md)
 branch on these states and surface different banner prose to end users. A
 silent shift in the day boundary would change what users see without any
 test catching it — these tests pin both the day count and the user-facing

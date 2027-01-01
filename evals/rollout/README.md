@@ -122,8 +122,9 @@ say those sections are unavailable.
 | `view_conflict` | a house view is active and a client policy is supplied, so a conflict counts as a flag |
 | `view_exclude` | a house view is active and excludes one region |
 | `prohibited` | a client policy prohibits one holding that has no flags |
+| `clean_prohibited` | no holding has a flag, and a client policy prohibits one |
 
-In every case but `timeout`, one holding has three flags and a score that fell and then partly recovered. Its
+In every case but `timeout` and `clean_prohibited`, one holding has three flags and a score that fell and then partly recovered. Its
 status in `client-review` rests on how that trend is read.
 
 Each problem line starts with one word:

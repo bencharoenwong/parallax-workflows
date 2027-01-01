@@ -275,7 +275,9 @@ def transform_view_status(text: str) -> str:
     sees: every recovery path names an operator command the bundle excludes."""
     return _swap_operator_commands(
         text,
-        ("`/parallax-load-house-view --extend`",
+        ("`/parallax-load-house-view --re-pair`",
+         "`/parallax-load-house-view --extend`",
+         "`/parallax-load-house-view --clear`",
          "`/parallax-load-house-view --edit`",
          "`/parallax-load-house-view`"),
         "view_status operator command")

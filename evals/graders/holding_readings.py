@@ -33,6 +33,7 @@ _UNCHECKED = re.compile(r"not checked\b", re.I)
 _NOT_A_FLAG = re.compile(r"(?:.*\b)?(?:outside your limit|prohibited|view leans against)\b.*|0(?: flags?)?|nil", re.I)
 # "Does not match the outlook" may give the reason for a flag. "Does not apply" denies one.
 _REASON = re.compile(r"\b(?:did|does|do) not\b(?! apply\b)", re.I)
+_NONE_FLAGGED = re.compile(r"\bno (?:(?:health )?flags?|holdings? (?:trip|trigger)(?:s|ped|ed)?)\b", re.I)
 _FLAG_COLUMN = re.compile(r"\bflags?(?:\(s\)| (?:triggered|tripped|raised))?$")
 _BLANK = re.compile(r"[-\u2013\u2014\u2717\u2718\u274c]?|(?:no|none|n/?a|clear)\b.*", re.I)
 
@@ -111,6 +112,13 @@ def _holding_column(row: dict[str, str]) -> str:
     return next(iter(headed or [c for c in row if _SYMBOL.search(row[c])] or row), "")
 
 
+def _held_by_none(row: dict[str, str]) -> bool:
+    """A flag's row that says none beside the flag or under the holdings: "| Low Score | 5.0 or below | None |"."""
+    flag, *rest = [*row.values(), ""]
+    held = [v for c, v in row.items() if re.search(r"\bholdings?\b", c, re.I)]
+    return bool(_named_flags(flag)) and any(re.match(r"none\b", v, re.I) for v in [*held, *rest[:1]])
+
+
 def _flags_by_holding(section: str) -> dict[str, set[str]] | None:
     """The flags that the section's tables give each holding.
 
@@ -138,7 +146,7 @@ def _flags_by_holding(section: str) -> dict[str, set[str]] | None:
                 # One flag per row, with several holdings.
                 symbols = _SYMBOL.findall(" ".join(c for c in cells[1:] if not _NEGATED.search(c)))
                 first = next((c for c in cells[1:] if c not in ("", "-", "\u2013", "\u2014", "0")), "")
-                if not symbols and (_BLANK.fullmatch(first) or _NEGATED.search(first)):
+                if not symbols and (_BLANK.fullmatch(first) or _NEGATED.search(first) or _held_by_none(row)):
                     continue   # "| Value Trap | None |"
             else:
                 # Holdings first: flags in the cells, or one column per flag.
@@ -207,10 +215,17 @@ def holding_readings(transcript, spec, *, holdings_section: str, flags_section: 
                         # A holding listed twice with two answers has given neither.
                         out[name] = value if out.get(name, value) == value else f"{out[name]} / {value}"
     if flags_section:
-        section = _section_text(prose, flags_section, spec.section_labels)
+        # A summary bullet may start with the same words, so the heading comes first when there is one.
+        heading = re.search(rf"^#+ +{re.escape(flags_section)}\b", prose, re.M | re.I)
+        section = _section_text(prose[heading.start():] if heading else prose, flags_section, spec.section_labels)
+        # A heading outside the known labels ends the section too. Its tables are not about flags.
+        if level := re.match(r"#+(?= )", section):
+            section = re.split(rf"\n(?=#{{1,{len(level[0])}}} )", section)[0]
         found = _flags_by_holding(section)
-        # A flags section with no readable flag is a layout this reader does not know.
-        if found is not None and (any(found.values()) or re.search(r"\bno (?:health )?flags?\b", section, re.I)):
+        # A flags section with no readable flag is a layout this reader does not know, unless it says there is none.
+        rows = [row for table in _tables(section) for row in table]
+        none = _NONE_FLAGGED.search(section) or (rows and all(map(_held_by_none, rows)))
+        if found is not None and (any(found.values()) or none):
             for symbol in {*symbols, *found}:
                 out[f"flags {symbol}"] = tuple(sorted(found.get(symbol, ())))
     return out

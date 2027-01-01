@@ -114,7 +114,7 @@ def render_artifact(
             rationale = (d.get("parallax_summary") or "").replace("|", "\\|")[:120]
             report.append(f"| `{d['path']}` | {mkt} | {cio_val!r} | {px_sig!r} | {rationale} |")
         report.append("\n**To apply:**")
-        report.append("1. `/parallax-load-house-view --edit` — opens `view.yaml` in `$EDITOR`.")
+        report.append("1. `/parallax-load-house-view --edit` — opens a copy of `view.yaml` in `$EDITOR`.")
         report.append("2. Apply the deltas above. The structured form is also saved alongside this report.")
         if audit_hash_short:
             report.append(

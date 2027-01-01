@@ -34,7 +34,7 @@ from typing import Any
 
 # Gap-fill activation gate: a non-zero field with extraction_confidence
 # below this threshold is offered as a replacement candidate (the Parallax
-# suggestion may overwrite). Distinct from loader.md §2 step 7's 0.6
+# suggestion may overwrite). Distinct from loader.md §2 step 4's 0.6
 # *consumer-warning* gate (which surfaces low-confidence fields in the
 # load preamble but never overrides them). 0.4 is set conservatively
 # below 0.6 so a field that merely warrants a "verify before acting"

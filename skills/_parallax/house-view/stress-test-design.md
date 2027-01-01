@@ -235,7 +235,7 @@ permissions as the active-house-view dir (0700/0600).
 **Confirmed approach: Option A (manual handoff) + structured `recommended_deltas` in audit (Option B preparation).**
 
 Decision rationale:
-- `load-house-view --edit` does NOT accept a pre-populated input file in its current spec — it opens `$EDITOR` on the live `view.yaml`. The earlier design language implying a "pre-populate" call was fictional.
+- `load-house-view --edit` does NOT accept a pre-populated input file in its current spec — it opens `$EDITOR` on a copy of the active `view.yaml`. The earlier design language implying a "pre-populate" call was fictional.
 - v1 manual handoff: the CIO reads the report's Phase 4-B section (markdown table) and the structured `recommended_deltas` in the audit entry, edits `view.yaml` via `--edit`, and cites the stress entry by its audit hash in `basis_statement`.
 - Audit chain shows `stress_test → save` on the same view family. The link is via the cited audit hash in the new save's `basis_statement`, not via a structured cross-reference (kept soft to avoid coupling).
 - v2 (deferred): add `/parallax-load-house-view --apply-stress <audit-hash>` operational mode that reads `recommended_deltas` from the audit entry, applies them to a draft, opens the existing confirmation gate, and writes `manual_edit` provenance with a hard `source_audit_hash` field. This requires:

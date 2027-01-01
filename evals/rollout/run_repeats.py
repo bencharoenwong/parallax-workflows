@@ -83,16 +83,16 @@ def write_view(folder: Path, today: dt.date, exclude: str = "") -> None:
     (folder / "prose.md").write_text("---\n" + yaml.safe_dump(front, sort_keys=False) + "---\n" + body)
 
 
-def write_policy(path: Path, today: dt.date, prohibited: str = "") -> None:
+def write_policy(path: Path, today: dt.date, weights: dict, prohibited: str = "") -> None:
     """Write a made-up client policy with a range around every weight."""
     import yaml
 
     room = replay_server.POLICY_ROOM
     dimensions = {name: {
         "basis": "sleeve", "code_list": {"region": "parallax_region_v1", "sector": "gics_sector_v1"}[name],
-        "strategic_allocation": weights,
-        "allocation_bands": {k: {"min": round(w - room, 4), "max": round(w + room, 4)} for k, w in weights.items()},
-    } for name, weights in replay_server.POLICY_WEIGHTS.items()}
+        "strategic_allocation": base,
+        "allocation_bands": {k: {"min": round(w - room, 4), "max": round(w + room, 4)} for k, w in base.items()},
+    } for name, base in weights.items()}
     path.write_text(yaml.safe_dump({
         "metadata": {"schema_version": 1, "policy_id": str(uuid.uuid5(uuid.NAMESPACE_URL, "replay-policy")),
                      "policy_name": "Made-up policy for testing", "client_ref": "test-1", "supplied_by": "test",
@@ -129,7 +129,7 @@ def expected_status(skill: str, want: dict) -> str | dict:
 
 
 def expected_readings(skill: str, case: replay_server.Case) -> dict:
-    # Every case has holdings with three or more flags.
+    # Every case has a holding with three or more flags, or a barred one.
     out: dict = {"health": "attention", "house view": "applied" if case.view else "not applied"}
     for symbol, want in replay_server.expected(case).items():
         out[f"priority {symbol}"] = want["priority"].lower()
@@ -162,9 +162,10 @@ def session_env(work: Path, plugin: Path, skill: str, case: str, today: dt.date,
 
 def run_one(work: Path, plugin: Path, args, case: str, i: int, today: dt.date, label: str) -> int:
     work.mkdir()
-    book = replay_server.book_argument()
-    if replay_server.CASES[case].policy:
-        write_policy(work / "policy.yaml", today, replay_server.CASES[case].prohibited)
+    spec = replay_server.CASES[case]
+    book = replay_server.book_argument(spec)
+    if spec.policy:
+        write_policy(work / "policy.yaml", today, replay_server.policy_weights(spec), spec.prohibited)
         book += " policy=policy.yaml"
     done = subprocess.run(
         ["bash", str(HERE / "run_rollout.sh"), book, "en", f"{label}-{case}-{i}", args.model],
