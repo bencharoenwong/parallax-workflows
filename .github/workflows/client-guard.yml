@@ -21,6 +21,8 @@ permissions:
 # Check the author of the PR, issue or comment against current repository
 # permissions before checkout. Authors and editors must be User accounts
 # with verified push access. PRs also require a head branch in this repository.
+# Every PR and issue run also looks up the current title and body. Both must
+# match the event, and the last editor of each must pass the same checks.
 # On denial or lookup failure, fail PRs with a fixed message and skip
 # issues and comments.
 # Pushes to main continue to scan without a lookup.
@@ -64,6 +66,8 @@ jobs:
     environment: client-guard
     permissions:
       contents: read
+      issues: read
+      pull-requests: read
     steps:
       - name: Decide trust for this run
         id: trust
@@ -75,9 +79,9 @@ jobs:
             push)
               echo "run_scan=true" >> "$GITHUB_OUTPUT"
               exit 0 ;;
-            pull_request_target) field=pull_request ;;
-            issues) field=issue ;;
-            issue_comment) field=comment ;;
+            pull_request_target) field=pull_request item=pullRequest ;;
+            issues) field=issue item=issue ;;
+            issue_comment) field=comment item="" ;;
             *) exit 1 ;;
           esac
 
@@ -86,16 +90,51 @@ jobs:
               jq -es 'length == 1 and (.[0].permission == "admin" or .[0].permission == "write")' >/dev/null 2>&1
           }
 
+          text_editors() {
+            local number
+            number=$(jq -er --arg field "$field" '.[$field].number' "$GITHUB_EVENT_PATH" 2>/dev/null) || return 1
+            gh api graphql -f owner="${GITHUB_REPOSITORY%/*}" -f name="${GITHUB_REPOSITORY#*/}" -F number="$number" -f query='
+              query($owner: String!, $name: String!, $number: Int!) {
+                repository(owner: $owner, name: $name) {
+                  item: '"$item"'(number: $number) {
+                    title body lastEditedAt editor { __typename login }
+                    timelineItems(last: 1, itemTypes: [RENAMED_TITLE_EVENT]) {
+                      nodes { ... on RenamedTitleEvent { currentTitle actor { __typename login } } }
+                    }
+                  }
+                }
+              }' 2>/dev/null |
+              jq -ers --arg field "$field" --slurpfile event "$GITHUB_EVENT_PATH" '
+                $event[0][$field] as $sent
+                | {__typename: $sent.user.type, login: $sent.user.login} as $author
+                | select(length == 1 and .[0].errors == null)
+                | .[0].data.repository.item
+                | select((.title | type) == "string" and .title == $sent.title)
+                | select((.body | type) == "string" and .body == ($sent.body // ""))
+                | select(has("lastEditedAt") and has("editor"))
+                | .title as $title
+                | .timelineItems.nodes as $renames
+                | select(($renames | type) == "array" and all($renames[]; .currentTitle == $title))
+                | [(if .lastEditedAt == null and .editor == null then $author else .editor end),
+                   (if $renames == [] then $author else $renames[-1].actor end)]
+                | select(all(.[]; .__typename == "User" and (.login | test("^[A-Za-z0-9_-]+$"))))
+                | .[].login
+              ' 2>/dev/null
+          }
+
           trusted_event() {
-            local accounts login
+            local accounts editors login
             accounts=$(jq -er --arg field "$field" --arg repo "$GITHUB_REPOSITORY" '
               select($field != "pull_request" or .pull_request.head.repo.full_name == $repo)
-              | select(.action == "edited" or .action == "opened" or .action == "created"
-                       or .action == "synchronize" or .action == "reopened")
               | [.[$field].user, (if .action == "edited" then .sender else empty end)]
               | select(all(.[]; .type == "User" and (.login | test("^[A-Za-z0-9_-]+$"))))
-              | map(.login) | .[0], (select(length == 2 and .[1] != .[0]) | .[1])
+              | .[].login
             ' "$GITHUB_EVENT_PATH" 2>/dev/null) || return 1
+            if [ -n "$item" ]; then
+              editors=$(text_editors) || return 1
+              accounts+=$'\n'$editors
+            fi
+            accounts=$(awk '!seen[$0]++' <<< "$accounts") || return 1
             while IFS= read -r login; do
               can_push "$login" </dev/null || return 1
             done <<< "$accounts"

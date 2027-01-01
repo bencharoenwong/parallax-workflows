@@ -177,16 +177,23 @@ All three conditions must hold before a PR reaches the keyed scan:
    from the repository permission endpoint.
 
 For edits, the account that made the edit must also satisfy conditions 2 and 3.
+Every PR run also looks up the current title and body on GitHub. Both must match
+the text in the event, and the account that last edited each must satisfy
+conditions 2 and 3. If the text changed after the event, the run fails. The run
+for the newer edit checks the new text.
+
 A PR that fails any required check above stops with one fixed message before
 the workflow fetches or scans its content. This includes same-repository
 Dependabot PRs, whose bodies can contain third-party release notes. No label,
-rerun or CI override admits untrusted content. A keyed result reveals information about the private registry,
-even if output contains only counts or pass/fail status.
+rerun or CI override admits untrusted content. A keyed result reveals
+information about the private registry, even if output contains only counts or
+pass/fail status.
 
 Trusted PR scans cover title, body, branch name, commits and the full head tree.
 Push runs cover `main`. The same account and permission checks apply to issue
-and comment authors and to anyone editing their text. If GitHub cannot verify
-access, the workflow fails the PR check or skips the issue or comment scan.
+and comment authors and to anyone editing their text. Issue runs also apply the
+title and body lookup. If GitHub cannot verify access or the current text, the
+workflow fails the PR check or skips the issue or comment scan.
 A comment run scans only that comment, never the issue or PR text it belongs to.
 
 CI excludes review text, review comments, release text, other branch pushes and

@@ -102,11 +102,10 @@ def test_job_uses_client_guard_environment(wf):
     assert wf["jobs"]["client-guard"]["environment"] == "client-guard"
 
 
-def test_permissions_contents_read_only(wf):
+def test_permissions_are_minimal_and_read_only(wf):
     assert wf["permissions"] == {"contents": "read"}
-    job_perms = wf["jobs"]["client-guard"].get("permissions")
-    if job_perms is not None:
-        assert job_perms == {"contents": "read"}
+    assert wf["jobs"]["client-guard"]["permissions"] == {
+        "contents": "read", "issues": "read", "pull-requests": "read"}
 
 
 # --- checkout never fetches PR code ------------------------------------------
@@ -170,11 +169,54 @@ def test_trust_controls_all_following_steps(wf):
 FIELDS = {PR: "pull_request", "issues": "issue", "issue_comment": "comment"}
 
 
-def _check_event(wf, tmp_path, event, payload, permission, scan, calls, editor="read"):
+ITEMS = {PR: "pullRequest", "issues": "issue"}
+TEXT = {"number": 7, "title": "Sample title", "body": "Sample\r\nbody"}
+MAINTAINER = {"__typename": "User", "login": "sample-editor"}
+APP = {"__typename": "Bot", "login": "sample-app"}
+
+
+def _text_state(title=TEXT["title"], body=TEXT["body"], editor=None, renamer=None):
+    """The shape GitHub's GraphQL API returns for a PR or issue."""
+    return {"title": title, "body": body, "editor": editor,
+            "lastEditedAt": "2026-01-01T00:00:00Z" if editor else None,
+            "timelineItems": {"nodes": [{"currentTitle": title, "actor": renamer}]
+                              if renamer else []}}
+
+
+def _response(state):
+    return json.dumps({"data": {"repository": {"item": state}}})
+
+
+def _text_payload(event, action, sender="sample-author", **text):
+    item = {**TEXT, **text, "user": {"type": "User", "login": "sample-author"}}
+    if event == PR:
+        item["head"] = {"repo": {"full_name": "org/project"}}
+    return {"action": action, "sender": {"type": "User", "login": sender}, FIELDS[event]: item}
+
+
+def _check_event(wf, tmp_path, event, payload, permission, scan, calls, editor="read",
+                 response=None, lookup=None, text_status=0):
+    if event in ITEMS:
+        payload[FIELDS[event]] = {**TEXT, **payload[FIELDS[event]]}
     path = tmp_path / "event.json"
     path.write_text(json.dumps(payload))
     stub = tmp_path / "gh"
     stub.write_text("""#!/bin/bash
+if [ "$2" = graphql ]; then
+  for arg in "$@"; do
+    case "$arg" in
+      owner=*) owner=${arg#*=} ;;
+      name=*) name=${arg#*=} ;;
+      number=*) number=${arg#*=} ;;
+      *"pullRequest(number:"*) item=pullRequest ;;
+      *"issue(number:"*) item=issue ;;
+    esac
+  done
+  echo "graphql $owner/$name $item $number" >> "$CALL"
+  echo private-diagnostic >&2
+  printf '%s' "$TEXT_RESPONSE"
+  exit "$TEXT_STATUS"
+fi
 echo "$@" >> "$CALL"
 if [[ "$2" == */sample-editor/permission ]]; then RESPONSE="$EDITOR_ACCESS"; fi
 echo private-diagnostic >&2
@@ -189,11 +231,16 @@ esac
     output = tmp_path / "output"
     env = dict(PATH=f"{tmp_path}:{os.environ['PATH']}", CALL=str(call),
                RESPONSE=permission, EDITOR_ACCESS=editor, GITHUB_EVENT_NAME=event,
+               TEXT_RESPONSE=_response(_text_state()) if response is None else response,
+               TEXT_STATUS=str(text_status),
                GITHUB_EVENT_PATH=str(path), GITHUB_REPOSITORY="org/project",
                GITHUB_OUTPUT=str(output), GITHUB_ACTOR="other")
     result = subprocess.run(["bash", "-c", _step_by_id(wf, "trust")["run"]],
                             env=env, capture_output=True, text=True)
-    assert (call.read_text().splitlines() if call.exists() else []) == [
+    if lookup is None:
+        lookup = bool(calls)
+    lookups = [f"graphql org/project {ITEMS[event]} 7"] if lookup and event in ITEMS else []
+    assert (call.read_text().splitlines() if call.exists() else []) == lookups + [
         f"api repos/org/project/collaborators/{login}/permission" for login in calls
     ]
     fail = event == PR and not scan
@@ -252,7 +299,8 @@ def test_edit_requires_both_accounts(wf, tmp_path, event, author, editor, allowe
     calls = ["sample-author"]
     if author != "read":
         calls.append("sample-editor")
-    _check_event(wf, tmp_path, event, payload, author, allowed, calls, editor)
+    _check_event(wf, tmp_path, event, payload, author, allowed, calls, editor,
+                 _response(_text_state(editor=MAINTAINER)))
 
 
 @pytest.mark.parametrize("sender,allowed", [
@@ -266,6 +314,86 @@ def test_validate_editor_before_lookup(wf, tmp_path, sender, allowed):
                "issue": {"user": {"type": "User", "login": "sample-author"}}}
     _check_event(wf, tmp_path, "issues", payload, "write", allowed,
                  ["sample-author"] if allowed else [])
+
+
+# --- current title and body provenance ------------------------------------------
+
+@pytest.mark.parametrize("event,action", [
+    (PR, "opened"), (PR, "edited"), (PR, "synchronize"), (PR, "reopened"),
+    ("issues", "opened"), ("issues", "edited"),
+])
+@pytest.mark.parametrize("state,editor,allowed", [
+    (_text_state(), "read", True),
+    (_text_state(editor=MAINTAINER), "write", True),
+    (_text_state(renamer=MAINTAINER), "write", True),
+    (_text_state(editor=MAINTAINER), "read", False),
+    (_text_state(renamer=MAINTAINER), "read", False),
+])
+def test_last_editors_need_push_access(wf, tmp_path, event, action, state, editor, allowed):
+    edited = state["editor"] or state["timelineItems"]["nodes"]
+    _check_event(wf, tmp_path, event, _text_payload(event, action), "write", allowed,
+                 ["sample-author"] + (["sample-editor"] if edited else []), editor,
+                 _response(state))
+
+
+@pytest.mark.parametrize("event,follow_ups", [(PR, ["synchronize", "reopened"]), ("issues", [])])
+@pytest.mark.parametrize("field,other", [("body", "title"), ("title", "body")])
+def test_denied_edit_stays_denied_until_replaced(wf, tmp_path, event, follow_ups, field, other):
+    provenance = {"body": "editor", "title": "renamer"}
+    app_edit = {field: "App text", provenance[field]: APP}
+    steps = [("edited", "sample-app", app_edit, False)]
+    steps += [(action, "sample-editor", app_edit, False) for action in follow_ups]
+    app_edit_and_other = {**app_edit, other: "New text", provenance[other]: MAINTAINER}
+    steps.append(("edited", "sample-editor", app_edit_and_other, False))
+    replaced = {**app_edit_and_other, field: "Replaced text", provenance[field]: MAINTAINER}
+    steps += [(action, "sample-editor", replaced, True) for action in ["edited", *follow_ups]]
+    for i, (action, sender, state, allowed) in enumerate(steps):
+        run = tmp_path / str(i)
+        run.mkdir()
+        payload = _text_payload(event, action, sender, title=state.get("title", TEXT["title"]),
+                                body=state.get("body", TEXT["body"]))
+        if sender == "sample-app":
+            payload["sender"]["type"] = "Bot"
+        calls = ["sample-author", "sample-editor"] if allowed else []
+        _check_event(wf, run, event, payload, "write", allowed, calls, "write",
+                     _response(_text_state(**state)), lookup=sender != "sample-app")
+
+
+@pytest.mark.parametrize("event", ITEMS)
+@pytest.mark.parametrize("response", [
+    "",
+    "invalid",
+    "{}",
+    _response(None),
+    _response(_text_state()) * 2,
+    json.dumps({**json.loads(_response(_text_state())), "errors": [{"message": "private"}]}),
+    _response(_text_state(title="Newer title")),
+    _response(_text_state(body="Newer body")),
+    _response({**_text_state(), "lastEditedAt": "2026-01-01T00:00:00Z"}),
+    _response({k: v for k, v in _text_state().items() if k != "lastEditedAt"}),
+    _response({k: v for k, v in _text_state().items() if k != "editor"}),
+    _response({**_text_state(), "timelineItems": None}),
+    _response({**_text_state(), "timelineItems": {"nodes": [None]}}),
+    _response({**_text_state(), "timelineItems": {"nodes": [
+        {"currentTitle": TEXT["title"], "actor": None}]}}),
+    _response({**_text_state(), "timelineItems": {"nodes": [
+        {"currentTitle": "Other title", "actor": MAINTAINER}]}}),
+])
+def test_unverified_text_is_denied(wf, tmp_path, event, response):
+    _check_event(wf, tmp_path, event, _text_payload(event, "opened"), "write", False, [],
+                 "write", response, lookup=True)
+
+
+@pytest.mark.parametrize("event", ITEMS)
+def test_failed_text_lookup_is_denied(wf, tmp_path, event):
+    _check_event(wf, tmp_path, event, _text_payload(event, "opened"), "write", False, [],
+                 lookup=True, text_status=1)
+
+
+@pytest.mark.parametrize("event", ITEMS)
+def test_empty_body_matches_null_event_body(wf, tmp_path, event):
+    _check_event(wf, tmp_path, event, _text_payload(event, "opened", body=None), "write", True,
+                 ["sample-author"], response=_response(_text_state(body="")))
 
 
 # --- the trusted-guard load step ---------------------------------------------
