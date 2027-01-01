@@ -172,21 +172,29 @@ incomplete trust configuration fails before scanning.
 All three conditions must hold before a PR reaches the keyed scan:
 
 1. The head repository equals this repository.
-2. The author is not a bot.
-3. `author_association` is `OWNER`, `MEMBER` or `COLLABORATOR`.
+2. The author is a GitHub user account (`User`).
+3. GitHub confirms push access for that author by returning `admin` or `write`
+   from the repository permission endpoint.
 
-Every other PR fails with one fixed message before fetching or scanning its
-content. This includes same-repository Dependabot PRs, whose bodies can contain
-third-party release notes. There is no label, rerun or CI override that admits
-untrusted content. A keyed result reveals information about the private registry,
-even if output contains only counts or pass/fail status.
+For edits, the account that made the edit must also satisfy conditions 2 and 3.
+Every PR run also looks up the current title and body on GitHub. Both must match
+the text in the event, and the account that last edited each must satisfy
+conditions 2 and 3. If the text changed after the event, the run fails. The run
+for the newer edit checks the new text.
+
+A PR that fails any required check above stops with one fixed message before
+the workflow fetches or scans its content. This includes same-repository
+Dependabot PRs, whose bodies can contain third-party release notes. No label,
+rerun or CI override admits untrusted content. A keyed result reveals
+information about the private registry, even if output contains only counts or
+pass/fail status.
 
 Trusted PR scans cover title, body, branch name, commits and the full head tree.
-Push runs cover `main`. Issue and comment runs require the text's own author to
-pass the same non-bot association rule. A comment run scans only that comment,
-never the issue or PR text it belongs to. This repository belongs to an
-organization, where read and triage roles do not grant push access. These
-associations alone therefore do not prove push access.
+Push runs cover `main`. The same account and permission checks apply to issue
+and comment authors and to anyone editing their text. Issue runs also apply the
+title and body lookup. If GitHub cannot verify access or the current text, the
+workflow fails the PR check or skips the issue or comment scan.
+A comment run scans only that comment, never the issue or PR text it belongs to.
 
 CI excludes review text, review comments, release text, other branch pushes and
 tag pushes. Local hooks cover Git pushes; review other public text separately.
@@ -197,8 +205,9 @@ scan output private even when CI would withhold it.
 
 ### Reviewing an untrusted PR
 
-A maintainer reviews outside-fork and bot PRs locally. Run commands from
-`PARALLAX_ROOT`; replace the placeholders with the reviewed PR number and SHAs.
+When a PR fails the checks above, a maintainer reviews it locally. This includes
+outside-fork and bot PRs. Run commands from `PARALLAX_ROOT`; replace the
+placeholders with the reviewed PR number and SHAs.
 
 1. Refresh the trusted base: `git fetch origin main`.
 2. Fetch the candidate: `git fetch origin refs/pull/<N>/head:pr-<N>`.
