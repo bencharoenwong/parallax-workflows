@@ -847,7 +847,9 @@ def _repair_kwargs(tmp_path):
     version_id = view_commit.IDENTITY_RESOLVERS["version_id"](tmp_path)
     view_id = view_commit.IDENTITY_RESOLVERS["view_id"](tmp_path)
     return dict(
-        write={}, remove=frozenset(),
+        write={"prose.md": f"---\npaired_yaml_hash: {view_hash}\nprose_body_hash: {view_commit.hash_prose_body('body')}\n"
+                           f"version_id: {version_id}\n---\nbody"},
+        remove=frozenset(),
         audit_entry={"action": "re-pair", "applied": True, "view_hash": view_hash,
                      "version_id": version_id, "view_id": view_id},
         expected_identity={"view_hash": view_hash, "prose_body_hash": view_commit.hash_prose_body("body")},
@@ -1249,7 +1251,8 @@ def _plan_to_v2(tilt, **dates):
 
 def _extend_plan(folder, **dates):
     """Put a confirmed v1 view in the folder and return a plan that extends it."""
-    for name, text in _pair("v1", 1)[0].items():
+    start = {k: v for k, v in dates.items() if k == "start"}
+    for name, text in _pair("v1", 1, **start)[0].items():
         (folder / name).write_text(text, encoding="utf-8")
     return _plan_to_v2(1, **dates)
 
@@ -1409,6 +1412,71 @@ def test_re_pair_keeps_the_prose_on_disk(tmp_path):
         view_commit.commit_view(tmp_path, write={"prose.md": new.removesuffix("body\n") + "new\n"}, remove=frozenset(),
                                 audit_entry={"action": "re-pair", "version_id": "v1", "view_id": "vw", "view_hash": view_hash},
                                 expected_identity={"view_hash": view_hash})
+
+
+@pytest.mark.parametrize("extra", ["view.yaml", "provenance.yaml", None])
+def test_a_re_pair_writes_prose_and_nothing_else(tmp_path, monkeypatch, capsys, extra):
+    """Writing view.yaml could confirm a view nobody confirmed; writing nothing would repair nothing."""
+    for name, text in _pair("v1", 1, confirmed="false")[0].items():
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    write, view_hash = _pair("v1", 1)
+    write = {"prose.md": write["prose.md"], extra: write.get(extra, "note: 1\n")} if extra else {}
+    plan = {"write": write, "audit_entry": {"version_id": "v1", "view_id": "vw", "view_hash": view_hash},
+            "expected_identity": {"view_hash": view_hash, "prose_body_hash": view_commit.hash_prose_body("body\n")}}
+    audit_chain.append_entry(tmp_path / AUDIT, {"action": "extraction_attempt", "applied": False})
+    before = _contents(tmp_path)
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(plan)))
+    assert view_commit.main(["--mode", "re-pair", "--dir", str(tmp_path)]) == 2
+    assert "--re-pair writes prose.md and nothing else" in capsys.readouterr().err
+    assert _contents(tmp_path) == before
+
+
+@pytest.mark.parametrize("old, new, named", [
+    ("  view_id: vw\n", "  view_id: vw\n  view_name: Other\n", "view_name"),
+    (f"effective_date: '{TODAY - timedelta(days=60)}'", f"effective_date: '{TODAY + timedelta(days=60)}'", "effective_date"),
+    # A top-level field with a dotted name must not stand in for the real one.
+    (f"  effective_date: '{TODAY - timedelta(days=60)}'\n  valid_through: '{TODAY + timedelta(days=180)}'\n",
+     f"  valid_through: '{TODAY + timedelta(days=180)}'\nmetadata.effective_date: '{TODAY - timedelta(days=60)}'\n", "effective_date"),
+])
+def test_extend_changes_only_the_end_date(tmp_path, old, new, named):
+    plan = _extend_plan(tmp_path)
+    assert old in plan["write"]["view.yaml"]
+    plan["write"]["view.yaml"] = plan["write"]["view.yaml"].replace(old, new)
+    before = _contents(tmp_path)
+    with pytest.raises(view_commit.CommitRejected, match=f"only the end date.*{named}"):
+        view_commit.commit_view(tmp_path, **view_commit.build_commit_args("extend", plan, tmp_path))
+    assert _contents(tmp_path) == before
+
+
+def test_extend_may_update_the_version_fields_and_date_quoting(tmp_path):
+    plan = _extend_plan(tmp_path)
+    view = tmp_path / "view.yaml"
+    view.write_text(view.read_text(encoding="utf-8").replace(
+        "  view_id: vw\n", "  view_id: vw\n  data_as_of: '2026-11-01T00:00:00Z'\n  basis: null\n"), encoding="utf-8")
+    plan["write"]["view.yaml"] = plan["write"]["view.yaml"].replace(
+        "  view_id: vw\n", "  view_id: vw\n  data_as_of: 2026-11-01T00:00:00Z\n  parent_version_id: v1\n  upload_timestamp: '2026-12-01T00:00:00Z'\n"
+    ).replace(f"effective_date: '{TODAY - timedelta(days=60)}'", f"effective_date: {TODAY - timedelta(days=60)}")
+    assert view_commit.commit_view(tmp_path, **view_commit.build_commit_args("extend", plan, tmp_path))["action"] == "extend"
+
+
+@pytest.mark.parametrize("mode", ["re-pair", "extend"])
+def test_a_re_pair_or_extend_removes_nothing(tmp_path, mode):
+    plan = _extend_plan(tmp_path)
+    args = view_commit.build_commit_args("extend", plan, tmp_path) if mode == "extend" else _repair_kwargs(tmp_path)
+    if mode == "re-pair":
+        args["write"]["prose.md"] = _pair("v1", 1)[0]["prose.md"]
+        args["expected_identity"]["prose_body_hash"] = view_commit.hash_prose_body("body\n")
+    before = _contents(tmp_path)
+    with pytest.raises(view_commit.CommitRejected, match="nothing else"):
+        view_commit.commit_view(tmp_path, **{**args, "remove": frozenset({"provenance.yaml"})})
+    assert _contents(tmp_path) == before
+
+
+def test_extend_writes_no_provenance(tmp_path):
+    plan = _extend_plan(tmp_path)
+    plan["write"]["provenance.yaml"] = "note: 1\n"
+    with pytest.raises(view_commit.CommitRejected, match="nothing else"):
+        view_commit.commit_view(tmp_path, **view_commit.build_commit_args("extend", plan, tmp_path))
 
 
 def test_a_legacy_view_is_re_paired_before_it_is_extended(tmp_path):

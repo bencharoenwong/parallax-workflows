@@ -47,6 +47,7 @@ import stat
 import sys
 import tempfile
 from contextlib import suppress
+from datetime import date
 from pathlib import Path
 from typing import Any, Callable
 
@@ -396,13 +397,31 @@ def _validate_same_prose(view_dir: Path, prose: str, mode: str) -> None:
         raise CommitRejected(f"{mode} cannot change the prose; copy the text below the frontmatter as it is")
 
 
+# The only metadata an extend may change.
+_EXTEND_FIELDS = ("valid_through", "version_id", "parent_version_id", "upload_timestamp", "view_hash")
+
+
+def _validate_only_the_end_date_moves(view_dir: Path, text: str) -> None:
+    def fixed(view: dict[str, Any]) -> dict[str, str]:
+        # As text, so a date or time reads the same with and without quotes. An empty field equals a missing one.
+        return {str(k): (v.isoformat().replace("+00:00", "Z") if isinstance(v, date) else str(v))
+                for k, v in view["metadata"].items() if k not in _EXTEND_FIELDS and v is not None}
+
+    old, new = fixed(read_active_view(view_dir) or {"metadata": {}}), fixed(_parse_mapping(text, "view.yaml"))
+    changed = sorted(k for k in old.keys() | new.keys() if old.get(k) != new.get(k))
+    if changed:
+        raise CommitRejected(f"--extend moves only the end date; the plan also changes metadata {', '.join(changed)}")
+
+
 def _require_pair(write: dict[str, str]) -> None:
     missing = [name for name in ("view.yaml", "prose.md") if name not in write]
     if missing:
         raise CommitRejected(f"this mode writes view.yaml and prose.md together; the plan is missing {' and '.join(missing)}")
 
 
-def _validate_extend_against_disk(view_dir: Path, audit_entry: dict[str, Any], write: dict[str, str]) -> None:
+def _validate_extend_against_disk(
+    view_dir: Path, audit_entry: dict[str, Any], write: dict[str, str], remove: frozenset[str]
+) -> None:
     """--extend must not approve tilts, excludes or prose that changed since the view was confirmed."""
     _require_prose_on_disk(view_dir)
     integrity = view_status.check_integrity(view_dir)
@@ -414,6 +433,8 @@ def _validate_extend_against_disk(view_dir: Path, audit_entry: dict[str, Any], w
     if audit_entry.get("view_hash") != _resolve_view_hash(view_dir):
         raise CommitRejected("--extend cannot change tilts or excludes; load or edit the view instead")
     _require_pair(write)
+    if len(write) > 2 or remove:
+        raise CommitRejected("--extend writes view.yaml and prose.md and nothing else")
     _validate_same_prose(view_dir, write["prose.md"], "--extend")
 
 
@@ -602,11 +623,16 @@ def commit_view_locked(
             _check_identity(view_dir, expected_identity)
         if audit_entry["action"] == "re-pair":
             _validate_re_pair_against_disk(view_dir, audit_entry)
-            if "prose.md" in write:
-                _validate_same_prose(view_dir, write["prose.md"], "--re-pair")
+            if set(write) != {"prose.md"} or remove:
+                raise CommitRejected("--re-pair writes prose.md and nothing else")
+            _validate_same_prose(view_dir, write["prose.md"], "--re-pair")
         if audit_entry["action"] == "extend":
-            _validate_extend_against_disk(view_dir, audit_entry, write)
+            _validate_extend_against_disk(view_dir, audit_entry, write, remove)
         _validate_row_matches_bytes(write, audit_entry)
+        if audit_entry["action"] == "extend":
+            _validate_only_the_end_date_moves(view_dir, write["view.yaml"])
+        if audit_entry["action"] == "generate":
+            _validate_readers_accept(write)
     except (ValueError, RecursionError, UnicodeError) as exc:
         # Hashing hostile content can still fail after parsing: an int too long
         # to turn into a string, a lone surrogate. Nothing has been written yet.

@@ -577,6 +577,26 @@ def test_save_commits_through_view_commit(tmp_view_dir: Path, monkeypatch):
         assert (tmp_view_dir / name).stat().st_mode & 0o777 == 0o600
 
 
+@pytest.mark.parametrize("dates, message", [
+    ({"valid_through": "2020-01-31", "effective_date": "2020-01-01"}, "already ended on 2020-01-31"),
+    ({"valid_through": "2999-01-31", "effective_date": "2999-02-01"}, "before it starts on 2999-02-01"),
+    ({"valid_through": "30/09/2027"}, "valid_through"),
+])
+def test_an_edited_draft_that_could_never_apply_is_not_saved(tmp_view_dir: Path, dates, message):
+    import view_commit
+
+    answers = iter(["edit", "confirm"])
+
+    def _edit(draft, context):
+        draft["metadata"].update(dates)
+        return draft, None
+
+    orc = MakerOrchestrator(MakerOptions(view_dir=tmp_view_dir, market_filter=["us"]))
+    with pytest.raises(view_commit.CommitRejected, match=message):
+        orc.execute_synthesis(_FixtureRunner(), dispose_fn=lambda prompt: next(answers), edit_fn=_edit)
+    assert not any((tmp_view_dir / name).exists() for name in ("view.yaml", "prose.md", "provenance.yaml", "audit.jsonl"))
+
+
 @pytest.mark.parametrize("damage", [
     b"excl", b"", b"excludes: []\nextraction: {}\n",
     b"excludes: []\nextraction: {}\nmetadata:\n  auth\n",
