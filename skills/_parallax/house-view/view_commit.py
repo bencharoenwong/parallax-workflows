@@ -51,8 +51,6 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Callable
 
-import yaml
-
 _HOUSE_VIEW_DIR = Path(__file__).resolve().parent
 if str(_HOUSE_VIEW_DIR) not in sys.path:
     sys.path.insert(0, str(_HOUSE_VIEW_DIR))

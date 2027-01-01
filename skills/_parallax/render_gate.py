@@ -47,9 +47,9 @@ import sys
 
 # House View Preamble banner — matches every `view_status.py` banner state: active
 # "Active house view: ...", warning/critical "Active view ..." / "⚠ Active view ...",
-# not_yet_effective/expired/malformed "House view ..." / "! House view ...". Also the
-# loader.md §2 "Legacy view:" load-preamble warning (emitted by the loader, not the
-# helper). Optional leading blockquote, status emoji or "!", and bold.
+# not_yet_effective/expired/malformed "House view ..." / "! House view ...". Also a
+# "Legacy view:" line: the helper puts that warning at the end of its banner, and a
+# report may give it a line of its own. Optional leading blockquote, status emoji or "!", and bold.
 _HOUSE_VIEW = (
     r"^\s{0,3}>?\s*(?:🟢|🟡|🔴|⚠|ℹ️|!)?\s*\*{0,2}\s*"
     r"(?:active\s+(?:house\s+)?view|house\s+view|legacy\s+view)\b"
