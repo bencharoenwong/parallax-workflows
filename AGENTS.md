@@ -30,7 +30,7 @@ role metadata. Rebuild generated plugin files with `build_bundle.py plugin`.
 Never edit `plugin/` or `.claude-plugin/marketplace.json` directly.
 
 Published releases, once available, expose a machine-readable index at
-`https://github.com/bencharoenwong/parallax-workflows/releases/latest/download/index.json`.
+`https://github.com/parallax-intelligence/parallax-workflows/releases/latest/download/index.json`.
 If no release exists, use the local manifest; do not invent a download URL.
 Check the index version, source commit and asset checksum before installing.
 Reject an index with `preview: true` for public distribution.

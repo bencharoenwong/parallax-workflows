@@ -155,7 +155,7 @@ Connect steps:
 - claude.ai or the desktop app: open Customize → Plugins → Parallax → Connectors, connect Parallax, then sign in.
 - Other apps: add `https://mcp.chicago.global/api/mcp` as a connector and sign in.
 
-Integration pointer: the README section "Forking and Customizing", <https://github.com/bencharoenwong/parallax-workflows#forking-and-customizing>; for a white-label setup, run `/parallax-white-label-onboard`.
+Integration pointer: the README section "Forking and Customizing", <https://github.com/parallax-intelligence/parallax-workflows#forking-and-customizing>; for a white-label setup, run `/parallax-white-label-onboard`.
 <!-- new-here:end -->
 
 ## Optional next steps
