@@ -205,8 +205,9 @@ scan output private even when CI would withhold it.
 
 ### Reviewing an untrusted PR
 
-A maintainer reviews outside-fork and bot PRs locally. Run commands from
-`PARALLAX_ROOT`; replace the placeholders with the reviewed PR number and SHAs.
+When a PR fails the checks above, a maintainer reviews it locally. This includes
+outside-fork and bot PRs. Run commands from `PARALLAX_ROOT`; replace the
+placeholders with the reviewed PR number and SHAs.
 
 1. Refresh the trusted base: `git fetch origin main`.
 2. Fetch the candidate: `git fetch origin refs/pull/<N>/head:pr-<N>`.
